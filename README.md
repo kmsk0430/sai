@@ -1,56 +1,56 @@
-# Welcome to your Expo app 👋
+# 사이 · SAI
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+사진 한 장도, 짧은 한마디도 나의 하루가 되는 개인 기록 앱.
 
-## Get started
+## 개발 환경
 
-1. Install dependencies
+- React Native + Expo SDK 58 + TypeScript + Expo Router
+- npm 사용 (`package-lock.json` 커밋)
+- Android 우선, iOS 지원을 고려한 구성
+- Node.js는 Expo에서 지원하는 LTS 버전을 권장합니다. 초기 세팅 검증 환경은 Node 26.3.0입니다.
 
-   ```bash
-   npm install
-   ```
+## 실행
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm ci
+npm start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+- Android 에뮬레이터: Android Studio에서 기기 실행 후 `npm run android` (별도 Android 앱 빌드·설치. 첫 빌드는 시간이 걸릴 수 있습니다.)
+- iOS 시뮬레이터: Xcode 설치 후 `npm run ios`
+- 브라우저 UI 확인: `npm run web`
+- Expo Go는 설치된 버전의 SDK 58 지원 여부를 확인하세요. 미지원 시 개발 빌드가 필요합니다.
+- 로컬 개발 빌드: `npm run android:build` 또는 `npm run ios:build` (각 플랫폼 SDK 필요)
 
-### Other setup steps
+```sh
+npm run typecheck
+npm run lint
+npm run doctor
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## 현재 범위
 
-## Learn more
+사진·글 기록 작성·수정·삭제·SQLite 저장·홈 목록·기록 상세와 A·B·C·D 글꼴 설정을 구현했습니다. 기본은 A(고운바탕 + Pretendard)이며 홈 상단 설정에서 변경하면 전체 화면에 반영되고 재실행 후에도 유지됩니다. 빈 글은 저장할 수 없고, 저장한 글은 앱 재실행 후에도 유지됩니다.
+상세 상단의 수정으로 기존 글을 편집하고, 상세 하단의 기록 삭제로 확인 후 삭제할 수 있습니다. 작성·수정 중 뒤로가기에는 미저장 내용 폐기 확인을 제공합니다.
+기록당 사진 최대 10장을 추가·제거·순서 변경할 수 있고 사진만 저장할 수도 있습니다. 저장 시 앱의 영구 파일 영역으로 복사하므로 원본 갤러리 사진을 지워도 유지됩니다.
+장소 이름·주소를 직접 추가·수정·제거할 수 있으며 홈·상세에 표시합니다. 이름만 또는 주소만 입력해도 됩니다. 자세한 내용은 [장소 직접 입력](docs/manual-place.md)을 참고하세요.
+상세의 `이 순간 꾸미기`에서 사진·글·장소·주소의 포함 여부를 고르고 카드 이미지로 공유할 수 있습니다. [공유 카드](docs/share-card.md)에 포함 범위와 임시 파일 정책을 정리했습니다.
+설정의 `기록 백업과 복원`에서 글·사진·장소·시각을 ZIP 파일로 내보내고 가져올 수 있습니다. 공유창에서 Google Drive 등에 직접 저장할 수 있으며 자동 업로드는 하지 않습니다. 복원은 확인 후 전체 기록을 백업 내용으로 교체합니다. [백업과 복원](docs/backup.md)에 사용법과 제한을 정리했습니다. 장소는 직접 입력만 지원하고 카카오 장소 검색·주변 후보는 보류했습니다.
+Android 에뮬레이터에서 저장·상세·목록·강제 종료 후 유지, 수정 취소·저장·홈 반영, 삭제 취소·확정을 확인했습니다. 작성·수정 화면에서 날짜와 시간을 직접 바꿀 수 있고 홈의 날짜 묶음과 정렬에도 반영됩니다. 파일 DB 검증에서는 수정 시 ID·생성 시각 유지, 날짜 변경·시간대 정규화, 수정·삭제 후 재연결 결과를 확인했습니다. iOS 실기기와 웹 SQLite 실행은 아직 검증하지 않았습니다.
+사진 촬영 시각·GPS로 기록 시각과 주소를 자동으로 채우는 기능은 구현했다가 앱에서 뺐습니다(코드는 `docs/archive/photo-location`에 보관). 기록 시각은 글을 쓴 시각이고, 사진을 붙일 때 권한을 요청하지 않습니다. 결정 경위와 검토한 대안은 [사진 위치와 주소](docs/photo-location.md)를 참고하세요. Android Expo Go에서는 사진 위치 접근에 제한이 있어 별도 앱으로 테스트합니다.
+외부 API 키 없이 실행됩니다. 카카오 연동을 재개하면 호출 경로와 키 보호 방식을 먼저 결정하고, 비밀 키는 소스나 EXPO_PUBLIC 환경 변수에 넣지 않습니다.
 
-To learn more about developing your project with Expo, look at the following resources:
+## 구조
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- `src/app`: 라우트와 화면
+- `src/constants/theme.ts`: 디자인 토큰
+- `src/features/records/`: 기록 타입, DB 조회·저장, 조회 훅과 상태 안내 UI
+- `src/lib/database.ts`: SQLite 연결·초기화·스키마 버전 관리
+- `docs/todo.md`: 기능별 세부 작업과 구현 진행 상태
+- `docs/design-system.md`: 공통 디자인·글꼴 조합·사용 방법
+- `docs/photo-storage.md`: 사진 기능·보관 방식·검증 범위
+- `assets/fonts/`: 앱에 포함한 무료 폰트와 라이선스
+- `docs/product.md`: 합의된 범위와 데이터 규칙
+- `docs/design/`: 승인된 HTML 시안 (브라우저에서 열기)
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+실제 사진·위치 권한과 공유는 실기기에서 검증해야 합니다. 웹 프리뷰는 제품 웹 버전이 아닙니다.

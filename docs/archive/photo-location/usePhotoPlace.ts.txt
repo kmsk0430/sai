@@ -1,0 +1,54 @@
+import { useEffect, useRef, useState } from 'react';
+import type { RecordPhoto, RecordPlace } from '@/features/records/types';
+import { PHOTO_METADATA_ENABLED } from '@/features/photos/metadata';
+import { lookupPhotoAddress, type AddressResult } from '@/features/places/photoAddress';
+
+export function usePhotoPlace(photos: readonly RecordPhoto[], initialPlace: RecordPlace | undefined, paused: boolean, savedPhotos: readonly RecordPhoto[] = []) {
+  const [manualPlace, setManualPlace] = useState(initialPlace);
+  const [manual, setManual] = useState(!!initialPlace);
+  const manualRef = useRef(!!initialPlace);
+  const [attempt, setAttempt] = useState(0);
+  const [resolved, setResolved] = useState<{ key: string; result: AddressResult }>();
+  // 기능이 꺼져 있으면 이전에 저장된 사진 좌표도 주소 조회에 쓰지 않는다. 장소는 직접 입력만 남는다.
+  const photo = PHOTO_METADATA_ENABLED ? photos.find((item) => item.coordinates) : undefined;
+  const latitude = photo?.coordinates?.latitude;
+  const longitude = photo?.coordinates?.longitude;
+  const key = JSON.stringify([photo?.id, latitude, longitude, attempt]);
+  const result = resolved?.key === key ? resolved.result : undefined;
+  // 이미 저장된 사진의 주소는 저장할 때 정해졌다(사용자가 제거했거나 찾지 못함).
+  // 수정 화면을 여는 것만으로 다시 붙이면 지운 주소가 되살아나고 변경하지 않은 기록이 변경된 것으로 보인다.
+  // 사용자가 다시 찾기를 누르거나, 새로 추가한 사진이 주소 기준이 될 때만 조회한다.
+  const settled = attempt === 0 && !!photo && savedPhotos.some((item) => item.id === photo.id);
+
+  useEffect(() => {
+    if (manual || paused || settled || latitude === undefined || longitude === undefined) return;
+    const controller = new AbortController();
+    void lookupPhotoAddress({ latitude, longitude }, controller.signal).then((value) => {
+      if (!controller.signal.aborted && !manualRef.current) setResolved({ key, result: value });
+    });
+    return () => controller.abort();
+  }, [latitude, longitude, key, manual, paused, settled]);
+
+  const place: RecordPlace | undefined = manual ? manualPlace
+    : result?.status === 'found' && photo?.coordinates ? { address: result.address, coordinates: photo.coordinates, source: 'estimated' } : undefined;
+  const status = !PHOTO_METADATA_ENABLED || manual || !photos.length ? '' : !photo ? '사진에서 위치 정보를 받지 못했어요. 장소는 직접 입력할 수 있어요.'
+    : settled ? '사진 위치로 주소를 다시 찾을 수 있어요.'
+    : !result ? '사진을 찍은 위치의 주소를 찾고 있어요.'
+      : result.status === 'found' ? '사진 위치로 찾은 주소예요. 장소 이름을 추가하거나 주소를 바꿀 수 있어요.'
+        : result.status === 'permission' ? '주소를 찾으려면 위치 권한이 필요해요. 현재 위치를 조회하지는 않아요.'
+          : '주소를 찾지 못했어요. 사진 위치는 보관하며 장소는 직접 입력할 수 있어요.';
+
+  function changePlace(next: RecordPlace | undefined) {
+    manualRef.current = true;
+    setManual(true);
+    setManualPlace(next);
+  }
+
+  function retryAddress() {
+    manualRef.current = false;
+    setManual(false);
+    setAttempt((value) => value + 1);
+  }
+
+  return { place, changePlace, status, retryAddress, canRetry: !manual && !paused && !!photo && (settled || (!!result && result.status !== 'found')) };
+}

@@ -1,0 +1,45 @@
+import { Platform } from 'react-native';
+import { getAssetInfoAsync, requestPermissionsAsync } from 'expo-media-library/legacy';
+import { launchImageLibraryAsync } from 'expo-image-picker';
+import { MAX_RECORD_PHOTOS, type PhotoInput } from '@/features/photos/types';
+import { PHOTO_METADATA_ENABLED, readCapturedAt, readPhotoCoordinates } from '@/features/photos/metadata';
+
+let photoSequence = 0;
+
+export async function pickPhotos(currentCount: number): Promise<PhotoInput[]> {
+  const remaining = MAX_RECORD_PHOTOS - currentCount;
+  if (remaining <= 0) throw new Error(`사진은 최대 ${MAX_RECORD_PHOTOS}장까지 남길 수 있어요.`);
+  let canReadPhotoLocation = false;
+  // 원본의 촬영 위치를 받기 위한 사진·메타데이터 권한을 요청한다.
+  // Expo Go의 제한이나 거절이 있어도 선택한 사진·글은 계속 저장할 수 있다.
+  if (PHOTO_METADATA_ENABLED && Platform.OS === 'android' && Number(Platform.Version) >= 29) {
+    try {
+      const permission = await requestPermissionsAsync(false, ['photo']);
+      canReadPhotoLocation = permission.granted;
+    } catch { /* 사진 위치 접근을 지원하지 않는 환경에서도 사진 선택을 제공한다. */ }
+  }
+  // 사진 목록을 직접 조회하지 않고 기본 선택창에서 사용자가 고른 사진만 처리한다.
+  const result = await launchImageLibraryAsync({
+    mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining,
+    orderedSelection: true, quality: 1, exif: PHOTO_METADATA_ENABLED,
+    // 기본 Photo Picker는 권한이 있어도 GPS를 제거하므로 원본을 제공하는 선택 경로를 사용한다.
+    legacy: Platform.OS === 'android' && canReadPhotoLocation,
+  });
+  if (result.canceled) return [];
+  return Promise.all(result.assets.slice(0, remaining).map(async (asset) => {
+    let coordinates = PHOTO_METADATA_ENABLED ? readPhotoCoordinates(asset.exif) : undefined;
+    if (!coordinates && Platform.OS === 'android' && canReadPhotoLocation && asset.assetId) {
+      try {
+        // 파일명으로 다른 사진을 추측하지 않고, 실제 선택한 사진 ID의 원본 위치만 읽는다.
+        const info = await getAssetInfoAsync(asset.assetId, { shouldDownloadFromNetwork: false });
+        coordinates = readPhotoCoordinates({ GPSLatitude: info.location?.latitude, GPSLongitude: info.location?.longitude });
+      } catch { /* 원본 위치를 제공하지 않는 사진도 그대로 첨부한다. */ }
+    }
+    const extension = (asset.fileName ?? asset.uri).split(/[?#]/)[0].split('.').pop()?.toLowerCase();
+    const mimeExtensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'image/gif': 'gif', 'image/avif': 'avif' };
+    const format = mimeExtensions[asset.mimeType ?? ''] ?? (extension && /^(jpe?g|png|webp|heic|heif|gif|avif)$/.test(extension) ? extension : 'jpg');
+    const id = `${Date.now().toString(36)}-${(++photoSequence).toString(36)}-${Math.random().toString(36).slice(2)}`;
+    return { id, relativePath: `${id}.${format}`, sourceUri: asset.uri,
+      width: asset.width || undefined, height: asset.height || undefined, capturedAt: PHOTO_METADATA_ENABLED ? readCapturedAt(asset.exif) : undefined, coordinates };
+  }));
+}

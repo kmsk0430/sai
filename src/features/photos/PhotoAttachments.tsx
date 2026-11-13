@@ -1,0 +1,47 @@
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText } from '@/components/AppText';
+import { theme } from '@/constants/theme';
+import { MAX_RECORD_PHOTOS, type PhotoInput } from '@/features/photos/types';
+import { RecordImage } from '@/features/photos/RecordImage';
+
+interface Props {
+  photos: PhotoInput[];
+  disabled: boolean;
+  onRemove: (id: string) => void;
+  onMove: (index: number, direction: -1 | 1) => void;
+}
+
+export function PhotoAttachments({ photos, disabled, onRemove, onMove }: Props) {
+  if (!photos.length) return null;
+  return <View style={styles.container}>
+    <RecordImage key={photos[0].id} photo={photos[0]} label="대표 사진" style={styles.cover} />
+    <AppText variant="caption" style={styles.count}>사진 {photos.length} / {MAX_RECORD_PHOTOS}장 · 첫 사진이 대표 사진이에요.</AppText>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+      {photos.map((photo, index) => <View key={photo.id} style={styles.item}>
+        <RecordImage photo={photo} label={`${index + 1}번 사진`} style={styles.thumbnail} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`${index + 1}번 사진 제거`} disabled={disabled}
+          onPress={() => onRemove(photo.id)} style={styles.remove}><AppText variant="symbol">×</AppText></Pressable>
+        <View style={styles.order}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${index + 1}번 사진 앞으로 이동`} disabled={disabled || index === 0}
+            onPress={() => onMove(index, -1)} style={styles.move}><AppText variant="symbol" style={(disabled || index === 0) && styles.muted}>‹</AppText></Pressable>
+          <AppText variant="caption">{index + 1}</AppText>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${index + 1}번 사진 뒤로 이동`} disabled={disabled || index === photos.length - 1}
+            onPress={() => onMove(index, 1)} style={styles.move}><AppText variant="symbol" style={(disabled || index === photos.length - 1) && styles.muted}>›</AppText></Pressable>
+        </View>
+      </View>)}
+    </ScrollView>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  container: { gap: theme.spacing.sm, marginBottom: theme.spacing.md },
+  cover: { width: '100%', height: 270 },
+  count: { color: theme.colors.muted },
+  list: { gap: 12 },
+  item: { width: 128 },
+  thumbnail: { width: 128, height: 128 },
+  remove: { position: 'absolute', right: 0, top: 0, width: 44, height: 44, borderRadius: 22, backgroundColor: theme.colors.paper, alignItems: 'center', justifyContent: 'center' },
+  order: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  move: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  muted: { opacity: 0.3 },
+});

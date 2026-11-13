@@ -1,0 +1,61 @@
+import { Platform } from 'react-native';
+import * as Location from 'expo-location';
+import type { PhotoCoordinates } from '@/features/photos/metadata';
+
+export function formatPhotoAddress(address: Location.LocationGeocodedAddress): string | undefined {
+  // 실제로 제공된 전체 주소를 우선한다. 가게 이름을 임의로 추정하지 않는다.
+  const formatted = address.formattedAddress?.trim();
+  if (formatted && formatted.length <= 200) return formatted;
+  const parts = [address.isoCountryCode === 'KR' ? null : address.country, address.region, address.city, address.subregion, address.district, address.street, address.streetNumber];
+  const seen = new Set<string>();
+  const result = parts.flatMap((part) => {
+    const text = part?.trim();
+    if (!text) return [];
+    const key = text.replace(/(?:특별자치도|특별자치시|특별시|광역시|도|시)$/, '').toLowerCase();
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [text];
+  }).join(' ');
+  return result && result.length <= 200 ? result : undefined;
+}
+
+export type AddressResult = { status: 'found'; address: string } | { status: 'permission' | 'empty' | 'failed' | 'cancelled' };
+
+// 같은 좌표의 중복 조회를 합치고 성공한 주소만 앱 실행 동안 재사용한다.
+const cached = new Map<string, string>();
+let geocoding: Promise<unknown> = Promise.resolve();
+export async function lookupPhotoAddress(coordinates: PhotoCoordinates, signal: AbortSignal): Promise<AddressResult> {
+  if (signal.aborted) return { status: 'cancelled' };
+  if (!Number.isFinite(coordinates.latitude) || Math.abs(coordinates.latitude) > 90
+    || !Number.isFinite(coordinates.longitude) || Math.abs(coordinates.longitude) > 180) return { status: 'failed' };
+  try {
+    if (Platform.OS === 'web') return { status: 'failed' };
+    if (Platform.OS === 'android') {
+      let permission = await Location.getForegroundPermissionsAsync();
+      if (!permission.granted && permission.canAskAgain && !signal.aborted) permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) return { status: 'permission' };
+    }
+    if (signal.aborted) return { status: 'cancelled' };
+    const key = `${coordinates.latitude},${coordinates.longitude}`;
+    const known = cached.get(key);
+    if (known) return { status: 'found', address: known };
+    const deadline = Date.now() + 10000;
+    const request = geocoding.then(async (): Promise<AddressResult> => {
+      if (signal.aborted || Date.now() > deadline) return { status: 'cancelled' };
+      const previous = cached.get(key);
+      if (previous) return { status: 'found', address: previous };
+      const results = await Location.reverseGeocodeAsync(coordinates);
+      if (signal.aborted) return { status: 'cancelled' };
+      const address = results.map(formatPhotoAddress).find(Boolean);
+      if (!address) return { status: 'empty' };
+      if (cached.size >= 100) cached.clear();
+      cached.set(key, address);
+      return { status: 'found', address };
+    });
+    geocoding = request.catch(() => {});
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([request, new Promise<AddressResult>((resolve) => { timer = setTimeout(() => resolve({ status: 'failed' }), 10000); })]);
+    } finally { clearTimeout(timer); }
+  } catch { return { status: signal.aborted ? 'cancelled' : 'failed' }; }
+}

@@ -1,41 +1,191 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# 프로젝트 개발 규칙
 
-## Expo has changed — do not trust your training data
+이 프로젝트는 Expo/React Native 모바일 앱이다. 모바일 사용성, 성능, Android·iOS 간 호환성을 우선한다.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Expo 문서 확인
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+Expo는 SDK 버전마다 호환성이 깨지는 변경이 발생할 수 있다. 기억하고 있는 API가 이름이 바뀌거나 이동·제거됐을 수 있으므로 학습된 지식만으로 구현하지 않는다.
 
-## Commands
+Expo, EAS, React Native API를 사용하는 코드를 작성하기 전에 다음을 확인한다.
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+1. `package.json`에서 `expo` 패키지의 메이저 버전을 읽는다.
+2. 해당 버전의 문서를 확인한다: `https://docs.expo.dev/versions/v<major>.0.0/`
+3. 그 밖의 Expo 관련 내용은 https://docs.expo.dev/llms.txt 에서 확인한다. 이 문서는 흔한 오해를 바로잡는 내용과 공식 문서 색인을 제공한다. 필요한 세부 문서 링크까지 따라가 확인하고, 기억에만 의존해 답하거나 구현하지 않는다.
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+## 코딩 스타일
+
+읽기 쉬운 코드를 우선하고, 복잡해지면 책임에 따라 나눈다. 다음은 기본 원칙이며, 단순한 기능에 불필요한 추상화나 파일 분리를 강제하지 않는다.
+
+### 언어와 컴포넌트
+
+- TypeScript를 사용한다. `any`는 피하고, 꼭 필요한 경우 사용 이유를 주석으로 남긴다.
+- 함수형 컴포넌트와 Hooks를 사용한다. Hooks의 호출 규칙을 지킨다.
+- `useEffect`를 남용하지 않는다. 렌더링 중 계산할 수 있는 값은 직접 계산하고, 사용자 동작에 따른 처리는 이벤트 핸들러에서 수행한다.
+- 현재 파일의 따옴표·들여쓰기·세미콜론 등 서식을 따른다. 기능 변경과 무관한 전체 서식 변경은 피한다.
+
+### 이름과 import
+
+- 컴포넌트 이름과 컴포넌트 파일명은 `PascalCase`로 작성한다. 예: `RecordCard.tsx`.
+- 함수·변수는 `camelCase`로 작성한다. 커스텀 훅은 `use`로 시작하고 파일명도 맞춘다. 예: `useRecords.ts`.
+- Expo Router 라우트 파일은 프레임워크의 파일명 규칙을 따른다. 예: `index.tsx`, `_layout.tsx`, `[id].tsx`.
+- 프로젝트 내부 모듈을 가져올 때는 `@/` 경로 별칭을 사용한다.
+
+### 스타일
+
+- React Native 스타일은 기본적으로 `StyleSheet.create`로 작성한다.
+- 자주 사용하는 색상·간격은 `src/constants/theme.ts`의 공통 토큰을 사용한다.
+- 화면에만 필요한 값은 해당 화면에 둔다. 모든 값을 억지로 공통 토큰으로 만들지 않는다.
+
+### 책임 분리와 주석
+
+- 화면에는 UI와 사용자 동작을 두고, DB·파일 처리는 별도 함수나 모듈로 분리한다.
+- 반복되거나 책임이 분명히 나뉠 때 컴포넌트·훅·함수를 분리한다. 한 번만 쓰는 작은 코드를 무조건 별도 파일로 만들지 않는다.
+- 주석은 코드만으로 알기 어려운 결정 이유와 제약을 우선 설명한다. 복잡한 처리에는 동작 설명도 작성한다.
+- 코드와 함께 주석을 갱신하고, 코드 내용을 그대로 반복하는 불필요한 주석은 피한다.
+
+## 폴더 구조
+
+다음 구조를 기본으로 사용한다. 빈 폴더나 미구현 화면을 미리 만들지 않고, 필요한 코드가 생길 때 추가한다. 개발하면서 불편하거나 기능의 책임이 달라지면 구조를 조정할 수 있다.
+
+```text
+src/
+├── app/                   # 라우트와 화면
+│   ├── _layout.tsx
+│   ├── index.tsx          # 홈
+│   └── records/
+│       ├── new.tsx        # 작성
+│       ├── [id].tsx       # 상세
+│       └── [id]/
+│           └── edit.tsx   # 수정
+├── features/
+│   └── records/           # 기록 기능 전용 코드
+│       ├── components/
+│       ├── hooks/
+│       ├── repository.ts  # 기록 DB 조회·저장
+│       └── types.ts
+├── components/            # 여러 기능이 함께 쓰는 UI
+├── constants/
+│   └── theme.ts
+└── lib/
+    └── database.ts        # DB 연결·초기화
 ```
 
-Run lint and typecheck before declaring any task done.
+- 특정 기능에서만 사용하는 컴포넌트·훅·타입·데이터 처리는 해당 `features/<기능>/`에 둔다.
+- 실제로 여러 기능이 함께 쓰는 UI는 `src/components/`, 공통 기반 코드는 `src/lib/`에 둔다.
+- 사진·장소·공유 등은 책임과 규모가 커질 때 `features/` 아래 별도 기능으로 분리한다.
+- 폴더 구조를 맞추기 위해 작은 코드를 불필요하게 나누거나, 나중에 쓸 것 같은 코드를 미리 공통화하지 않는다.
 
-## Navigation & Routing
+## Git 작업 규칙
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+### 브랜치와 작업 흐름
 
-## Building with EAS
+- `main`은 실행 가능한 상태로 유지한다.
+- 기능 개발은 `feat/<기능명>`, 버그 수정은 `fix/<문제명>` 브랜치에서 진행한다.
+- 기본 흐름은 기능별 브랜치에서 개발 → 린트·타입 검사 → 커밋 → `main`에 병합이다.
+- 혼자 개발하는 동안 PR은 선택 사항이다. Git hook, 자동 포맷, 커밋 메시지 강제 도구는 필요할 때 도입한다.
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+### 커밋
 
-## Rules
+- 하나의 목적에 해당하는 변경을 하나의 커밋으로 묶는다. 관련 없는 기능·수정·서식 변경은 섞지 않는다.
+- 커밋 메시지는 `종류: 한글 설명` 형식으로 작성한다.
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+```text
+feat: 글 기록 저장 기능 추가
+fix: 빈 기록이 저장되는 문제 수정
+refactor: 기록 조회 로직 분리
+docs: 개발 규칙 추가
+chore: 개발 도구 설정 변경
+```
+
+- 커밋 전에 린트·타입 검사를 통과하고 변경 내용에 비밀 키나 개인정보가 포함됐는지 확인한다.
+- 의존성을 변경할 때는 `package.json`과 `package-lock.json`을 함께 커밋한다.
+- `.env`, 비밀 키, 인증서, 빌드 결과물, 개인 IDE 설정은 커밋 대상에서 제외한다.
+
+### 에이전트의 Git 작업
+
+- 커밋·push·merge는 사용자가 요청했을 때 실행한다.
+- 작업 전에 기존 변경 사항을 확인하고, 사용자가 수정한 내용을 임의로 되돌리지 않는다.
+- 커밋할 파일을 명시적으로 선택하고 관련 없는 변경은 제외한다.
+- `git reset --hard`, 강제 push, 브랜치 삭제 등 기존 작업을 잃을 수 있는 작업은 사용자의 명시적인 요청 없이 실행하지 않는다.
+
+## 명령어와 검증
+
+Bun을 사용하는 프로젝트라면(`bun.lock` 존재) `npx` 대신 `bunx`를 사용한다.
+
+```bash
+npx expo install <package>  # 의존성 설치 시 항상 사용. SDK 호환 버전을 선택하므로 npm/yarn/pnpm/bun add로 대체하지 않는다.
+npx expo start              # 개발 서버 실행
+npx expo lint               # 린트 검사
+npx tsc --noEmit            # 타입 검사
+npx expo-doctor             # 의존성 및 설정 문제 진단
+npx expo install --fix      # SDK와 호환되지 않는 패키지 버전 수정
+```
+
+작업 완료를 보고하기 전에 린트와 타입 검사를 실행한다.
+
+## 화면 이동과 라우팅
+
+- 모든 화면 이동은 **Expo Router**를 사용한다.
+- 라우트와 화면은 `src/app/`에 두고, `_layout.tsx`에서 내비게이터를 정의한다.
+- 라우트가 아닌 컴포넌트·훅·유틸리티 등은 `src/app/` 밖에 둔다.
+- `Link`, `router`, `useLocalSearchParams`는 `expo-router`에서 가져온다.
+- 문서: https://docs.expo.dev/router/introduction.md
+
+## EAS 빌드와 배포
+
+클라우드에서 앱을 빌드·서명·제출할 때는 EAS를 사용한다(`eas build`, `eas submit`). 무선 업데이트는 `eas update`를 사용한다. 이 클라우드 작업에는 로컬 Xcode나 Android Studio가 필요하지 않다.
+
+EAS CLI는 Bun 프로젝트에서 `bunx eas-cli <command>`, 그 외에는 `npx eas-cli@latest <command>`로 실행한다. 공식 문서의 단독 `eas` 명령도 이 실행 방식으로 바꿔 사용한다.
+
+문서: https://docs.expo.dev/eas/index.md
+
+## 네이티브 설정과 의존성
+
+- `ios/`, `android/` 디렉터리가 없다면 필요할 때 생성하는 방식인 CNG(Continuous Native Generation)를 따른다. 직접 만들거나 수동 편집하지 않고 `app.json`과 config plugin으로 네이티브 동작을 설정한다.
+- Expo Go에는 기본 포함된 네이티브 모듈만 있다. Expo Go에 포함되지 않은 네이티브 라이브러리를 추가하면 개발 빌드가 필요하다. 로컬에서는 `npx expo run:ios` 또는 `npx expo run:android`, 클라우드에서는 `npx eas-cli@latest build --profile development`를 사용한다. Bun 프로젝트는 위의 명령어 대체 규칙을 따른다.
+- 서드파티 라이브러리보다 권장 Expo 모듈을 우선 검토한다. 의존성을 추가하기 전에 사용 가능한 스킬도 확인한다.
+- 문서: https://docs.expo.dev/versions/latest/index.md
+
+## 작업 범위와 사용량 관리
+
+### 기본 원칙
+
+- 사용자가 영향 범위를 일일이 지정하지 않아도 관련 기능과 공통 코드에 미치는 영향을 확인한다.
+- 토큰 절약을 이유로 필요한 조사·수정·검증을 생략하지 않는다.
+- 사용량은 필요한 작업에 쓰고, 중복 읽기·근거 없는 범위 확대·동일한 검증 반복을 줄인다.
+- 질문·의견 요청에는 구현 작업을 시작하지 않는다. 코드나 최신 정보 확인이 필요할 때만 도구를 사용한다.
+
+### 코드와 문서 확인
+
+- 프로젝트 전체를 매번 읽지 않는다. 변경할 코드에서 시작해 호출부·사용처·데이터 흐름을 검색하고 필요한 범위로 확인을 넓힌다.
+- 공통 컴포넌트·저장 로직·DB 구조처럼 영향이 큰 부분을 변경하면 이를 사용하는 기능도 확인한다.
+- 이미 확인한 내용은 활용한다. 다만 파일이 변경됐거나 내용이 불확실하면 관련 구간을 다시 확인한다.
+- 파일과 로그는 필요한 구간부터 읽는다. 전체 내용이 판단에 필요할 때만 범위를 넓힌다.
+- 버전별 공식 문서 확인 등 기존 필수 지침은 그대로 따른다.
+
+### 수정 범위
+
+- 요청을 완성하는 데 필요한 연관 수정은 함께 진행한다.
+- 변경으로 다른 기능이 깨지거나 동작이 달라지는 경우 함께 수정·검증한다.
+- 기존에 있던 독립적인 문제나 선택적인 개선은 별도로 보고하고 작업을 임의로 확대하지 않는다.
+- 사용자 동작이나 데이터 처리 정책을 크게 바꿔야 하고 의도를 추론하기 어려우면 먼저 확인한다.
+- 사용자의 기존 변경 사항을 보존한다.
+
+### 검증 범위와 종료 기준
+
+- 코드 변경 후 린트·타입 검사를 실행한다.
+- 추가 검증은 변경의 영향과 실패 시 결과에 따라 선택한다.
+- 기능 구현은 핵심 정상 흐름과 중요한 실패·취소 흐름을 확인한다.
+- 공통 코드 변경은 영향을 받는 기능도 검증한다. 단순한 문구·스타일 변경에 전체 기능 검증을 반복하지 않는다.
+- 자동 UI 검증이 실패하면 앱 문제와 테스트 도구 문제를 먼저 구분한다.
+- 같은 원인에 같은 방식으로 재시도하는 것은 최초 시도 이후 최대 2회로 제한한다.
+- 재시도 제한은 문제 해결을 포기하는 기준이 아니다. 다른 검증 방식으로 전환하고, 새 증거나 수정이 있으면 필요한 검증을 추가한다.
+- 검증이 통과하면 새 변경·실패·구체적인 우려가 없는 한 같은 검증을 반복하지 않는다.
+- 필요한 검증을 완료하면 작업을 마무리한다. 완료 후 선택적인 개선을 계속 붙이지 않는다.
+
+### 완료 보고
+
+- 변경한 동작과 주요 검증 결과를 간결하게 보고한다.
+- 실제 확인한 내용과 확인하지 못한 내용을 구분한다.
+- 해결하지 못한 문제는 사용자에게 미치는 영향과 함께 알린다.
+- 테스트 도구의 실패만으로 앱 기능의 실패나 성공을 단정하지 않는다.

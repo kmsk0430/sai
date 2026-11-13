@@ -1,0 +1,24 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { AppText } from '@/components/AppText';
+import { theme } from '@/constants/theme';
+
+export function SettingsHeader({ title }: { title: string }) {
+  return <View style={styles.row}>
+    <Pressable accessibilityRole="button" accessibilityLabel="뒤로가기" style={styles.back} onPress={() => {
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+    }}>
+      <AppText style={styles.backLabel}>‹ 돌아가기</AppText>
+    </Pressable>
+    <AppText variant="caption">{title}</AppText>
+    <View style={styles.spacer} />
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.lg },
+  back: { minHeight: 44, minWidth: 80, justifyContent: 'center' },
+  backLabel: { color: theme.colors.back },
+  spacer: { width: 80 },
+});

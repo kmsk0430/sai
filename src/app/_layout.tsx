@@ -1,18 +1,19 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { TypographyProvider } from '@/features/settings/TypographyProvider';
+import { theme } from '@/constants/theme';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <TypographyProvider>
+        <StatusBar style="dark" />
+        <Stack screenOptions={{ headerShown: false, headerStyle: { backgroundColor: theme.colors.paper }, headerTintColor: theme.colors.ink, headerShadowVisible: false, contentStyle: { backgroundColor: theme.colors.paper } }} />
+      </TypographyProvider>
+    </SafeAreaProvider>
   );
 }
