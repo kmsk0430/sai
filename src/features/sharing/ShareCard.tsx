@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentRef, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import { lightTheme as theme } from '@/constants/theme';
 import { getPhotoUri } from '@/features/photos/storage';
 import type { ShareCardContent } from '@/features/sharing/card';
 

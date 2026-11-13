@@ -33,7 +33,7 @@ function requireSpace(bytes: number) {
 
 interface SnapshotRow {
   id: number; memo: string; occurredAt: string; createdAt: string; updatedAt: string;
-  photos: string; place: string | null;
+  photos: string; place: string | null; isFavorite: number;
 }
 
 export function createBackup(progress: BackupProgress): Promise<File> {
@@ -43,11 +43,11 @@ export function createBackup(progress: BackupProgress): Promise<File> {
       progress('기록과 사진을 확인하고 있어요.');
       const database = await getDatabase();
       const rows = await database.getAllAsync<SnapshotRow>(
-        'SELECT id, memo, occurred_at AS occurredAt, created_at AS createdAt, updated_at AS updatedAt, photos_json AS photos, place_json AS place FROM records ORDER BY id',
+        'SELECT id, memo, occurred_at AS occurredAt, created_at AS createdAt, updated_at AS updatedAt, photos_json AS photos, place_json AS place, is_favorite AS isFavorite FROM records ORDER BY id',
       );
       if (rows.length > BACKUP_LIMITS.records) throw new Error('한 번에 백업할 수 있는 기록은 10,000개까지예요.');
       const sequence = await database.getFirstAsync<{ seq: number }>("SELECT seq FROM sqlite_sequence WHERE name = 'records'");
-      const records = rows.map((row) => ({ ...row, id: String(row.id), photos: JSON.parse(row.photos) as unknown,
+      const records = rows.map((row) => ({ ...row, id: String(row.id), isFavorite: row.isFavorite === 1, photos: JSON.parse(row.photos) as unknown,
         place: row.place === null ? undefined : JSON.parse(row.place) as unknown }));
       // 파일 경로 검증 전에 기기의 파일에 접근하지 않는다.
       const preliminary = validateManifest({ format: 'sai-backup', version: BACKUP_FORMAT_VERSION,
@@ -161,8 +161,8 @@ export function restoreBackup(prepared: PreparedBackup, progress: BackupProgress
       await database.withExclusiveTransactionAsync(async (transaction) => {
         await transaction.runAsync('DELETE FROM records');
         for (const record of records) {
-          await transaction.runAsync('INSERT INTO records (id, memo, occurred_at, created_at, updated_at, photos_json, place_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            Number(record.id), record.memo, record.occurredAt, record.createdAt, record.updatedAt, JSON.stringify(record.photos), record.place ? JSON.stringify(record.place) : null);
+          await transaction.runAsync('INSERT INTO records (id, memo, occurred_at, created_at, updated_at, photos_json, place_json, is_favorite) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            Number(record.id), record.memo, record.occurredAt, record.createdAt, record.updatedAt, JSON.stringify(record.photos), record.place ? JSON.stringify(record.place) : null, record.isFavorite ? 1 : 0);
         }
         await transaction.runAsync("DELETE FROM sqlite_sequence WHERE name = 'records'");
         await transaction.runAsync("INSERT INTO sqlite_sequence (name, seq) VALUES ('records', ?)", manifest.recordSequence);

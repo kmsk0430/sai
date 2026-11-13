@@ -7,6 +7,7 @@ import { cleanupPhotoFiles, isPhotoPath, preparePhotos, removePhotoFiles } from 
 interface RecordRow {
   id: number;
   memo: string;
+  is_favorite: number;
   occurred_at: string;
   created_at: string;
   updated_at: string;
@@ -46,7 +47,7 @@ function toRecord(row: RecordRow): MomentRecord {
   let place: RecordPlace | undefined;
   try { photos = readPhotos(row.photos_json); } catch { /* 사진 없이 보여준다. */ }
   try { place = normalizePlace(row.place_json ? JSON.parse(row.place_json) : undefined); } catch { /* 장소 없이 보여준다. */ }
-  return { id: String(row.id), memo: row.memo, photos, place, occurredAt: row.occurred_at, createdAt: row.created_at, updatedAt: row.updated_at };
+  return { id: String(row.id), memo: row.memo, isFavorite: row.is_favorite === 1, photos, place, occurredAt: row.occurred_at, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 
 async function findRow(id: string): Promise<RecordRow | null> {
@@ -104,7 +105,7 @@ async function saveRecord(id: string | undefined, input: RecordInput): Promise<s
   const existing = row ? toRecord(row) : null;
   const place = normalizePlace(input.place === undefined ? existing?.place : input.place);
   const placeJson = place ? JSON.stringify(place) : null;
-  const selectedAt = input.occurredAt ?? existing?.occurredAt ?? input.photos.find((photo) => photo.capturedAt)?.capturedAt ?? new Date().toISOString();
+  const selectedAt = input.occurredAt ?? existing?.occurredAt ?? new Date().toISOString();
   if (!Number.isFinite(new Date(selectedAt).getTime())) throw new Error('기록 시각을 확인해주세요.');
   const occurredAt = new Date(selectedAt).toISOString();
   const database = await getDatabase();
@@ -146,5 +147,39 @@ export function deleteRecord(id: string): Promise<void> {
     const database = await getDatabase();
     await database.runAsync('DELETE FROM records WHERE id = ?', id);
     removePhotoFiles(record?.photos ?? []);
+  });
+}
+
+
+export interface RecordSearch {
+  text: string;
+  favoritesOnly: boolean;
+  limit: number;
+}
+
+export async function searchRecords({ text, favoritesOnly, limit }: RecordSearch): Promise<MomentRecord[]> {
+  const database = await getDatabase();
+  const conditions: string[] = [];
+  const parameters: (string | number)[] = [];
+  if (favoritesOnly) conditions.push('is_favorite = 1');
+  // LIKE의 와일드카드도 사용자 입력 그대로 찾고, 검색어는 SQL과 분리한다.
+  for (const word of text.trim().slice(0, 120).split(/\s+/).filter(Boolean)) {
+    const pattern = `%${word.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+    conditions.push(`(memo LIKE ? ESCAPE '\\' OR json_extract(place_json, '$.name') LIKE ? ESCAPE '\\' OR json_extract(place_json, '$.address') LIKE ? ESCAPE '\\')`);
+    parameters.push(pattern, pattern, pattern);
+  }
+  const rows = await database.getAllAsync<RecordRow>(
+    `SELECT * FROM records ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''} ORDER BY occurred_at DESC, id DESC LIMIT ?`,
+    ...parameters, Math.max(1, Math.min(10_000, Math.trunc(limit) || 50)),
+  );
+  return rows.map(toRecord);
+}
+
+export function setRecordFavorite(id: string, favorite: boolean): Promise<void> {
+  return withRecordStorageLock(async () => {
+    if (!/^[1-9]\d*$/.test(id)) throw new RecordNotFoundError();
+    const database = await getDatabase();
+    const result = await database.runAsync('UPDATE records SET is_favorite = ?, updated_at = ? WHERE id = ?', favorite ? 1 : 0, new Date().toISOString(), id);
+    if (!result.changes) throw new RecordNotFoundError();
   });
 }

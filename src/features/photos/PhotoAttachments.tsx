@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { MAX_RECORD_PHOTOS, type PhotoInput } from '@/features/photos/types';
 import { RecordImage } from '@/features/photos/RecordImage';
 
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function PhotoAttachments({ photos, disabled, onRemove, onMove }: Props) {
+  const styles = useThemedStyles(createStyles);
   if (!photos.length) return null;
   return <View style={styles.container}>
     <RecordImage key={photos[0].id} photo={photos[0]} label="대표 사진" style={styles.cover} />
@@ -33,7 +35,7 @@ export function PhotoAttachments({ photos, disabled, onRemove, onMove }: Props) 
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: { gap: theme.spacing.sm, marginBottom: theme.spacing.md },
   cover: { width: '100%', height: 270 },
   count: { color: theme.colors.muted },

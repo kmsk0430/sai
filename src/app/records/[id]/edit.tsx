@@ -2,7 +2,8 @@ import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { getRecord } from '@/features/records/repository';
 import { useRecordQuery } from '@/features/records/hooks/useRecordQuery';
 import { RecordEditor } from '@/features/records/components/RecordEditor';
@@ -10,6 +11,7 @@ import { RecordFeedback } from '@/features/records/components/RecordFeedback';
 import { RecordHeader } from '@/features/records/components/RecordHeader';
 
 export default function EditRecordScreen() {
+  const styles = useThemedStyles(createStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useCallback(() => getRecord(typeof id === 'string' ? id : ''), [id]);
   const { data: record, loading, failed, retry } = useRecordQuery(query);
@@ -22,7 +24,7 @@ export default function EditRecordScreen() {
   </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   header: { paddingHorizontal: theme.spacing.lg, paddingTop: 12 },
 });

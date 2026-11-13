@@ -1,12 +1,16 @@
+import { useDialog } from '@/components/DialogProvider';
 import { PlaceForm } from '@/features/places/PlaceForm';
 import { placeLabel } from '@/features/places/place';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Camera } from 'expo-camera';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router, Stack, usePreventRemove } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 import { RecordHeader } from '@/features/records/components/RecordHeader';
 import { englishMonth, formatTime } from '@/features/records/format';
 import { useTypography } from '@/features/settings/TypographyProvider';
@@ -14,9 +18,17 @@ import { createRecord, RecordNotFoundError, updateRecord } from '@/features/reco
 import { MAX_RECORD_PHOTOS, type PhotoInput } from '@/features/photos/types';
 import { pickPhotos } from '@/features/photos/picker';
 import { PhotoAttachments } from '@/features/photos/PhotoAttachments';
-import type { MomentRecord, RecordPlace } from '@/features/records/types';
+import { CameraCapture } from '@/features/photos/CameraCapture';
+import { configureCaptureLocation } from '@/features/photos/captureLocation';
+import { removeTemporaryPhoto } from '@/features/photos/storage';
+import { loadCaptureLocation } from '@/features/settings/repository';
+import { usePhotoPlace } from '@/features/places/usePhotoPlace';
+import type { MomentRecord } from '@/features/records/types';
 
 export function RecordEditor({ record }: { record?: MomentRecord }) {
+  const showDialog = useDialog();
+  const styles = useThemedStyles(createStyles);
+  const { theme, colorScheme } = useTheme();
   const { fonts } = useTypography();
   const [editingPlace, setEditingPlace] = useState(false);
   const [memo, setMemo] = useState(record?.memo ?? '');
@@ -30,21 +42,23 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   const [manualAt, setManualAt] = useState<string | null>(null);
   const [datePickerMode, setDatePickerMode] = useState<'date' | 'time' | null>(null);
   const [finished, setFinished] = useState(false);
-  // 장소는 직접 입력만 지원한다. 사진 위치로 주소를 찾던 구현은 docs/archive/photo-location에 보관했다.
-  const [place, changePlace] = useState<RecordPlace | undefined>(record?.place);
-  const displayedAt = manualAt ?? record?.occurredAt ?? photos.find((photo) => photo.capturedAt)?.capturedAt ?? startedAt.toISOString();
+  const [camera, setCamera] = useState<{ saveLocation: boolean } | null>(null);
+  const [captureNotice, setCaptureNotice] = useState('');
+  const capturedFiles = useRef(new Set<string>());
+  const { place, changePlace, photosAdded, photoRemoved, pause: pauseAddress, retry: retryAddress, canRetry, notice: addressNotice, looking } = usePhotoPlace(record?.place);
+  const displayedAt = manualAt ?? record?.occurredAt ?? startedAt.toISOString();
   const displayDate = new Date(displayedAt);
   const hasChanges = JSON.stringify(place) !== JSON.stringify(record?.place) || (manualAt !== null && displayedAt !== (record?.occurredAt ?? startedAt.toISOString())) || memo !== (record?.memo ?? '') || photos.map((photo) => photo.id).join(',') !== (record?.photos ?? []).map((photo) => photo.id).join(',');
   const busy = saving || picking;
   const canSave = (!!memo.trim() || photos.length > 0) && (!record || hasChanges) && !busy;
+  useEffect(() => {
+    const files = capturedFiles.current;
+    return () => { for (const uri of files) removeTemporaryPhoto(uri); };
+  }, []);
   const disablePrevention = usePreventRemove(!finished && (hasChanges || busy), ({ repeat }) => {
     if (savingRef.current || pickingRef.current) return;
     const discard = () => { setFinished(true); repeat(); };
-    if (Platform.OS === 'web') {
-      if (window.confirm('저장하지 않은 내용을 버리고 돌아갈까요?')) discard();
-      return;
-    }
-    Alert.alert('변경 내용을 버릴까요?', '저장하지 않은 내용은 사라져요.', [
+    showDialog('변경 내용을 버릴까요?', '저장하지 않은 내용은 사라져요.', [
       { text: '계속 쓰기', style: 'cancel' },
       { text: '버리고 돌아가기', style: 'destructive', onPress: discard },
     ]);
@@ -57,6 +71,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
       return;
     }
     savingRef.current = true;
+    pauseAddress();
     setSaving(true);
     setError('');
     try {
@@ -82,12 +97,51 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
     try {
       const picked = await pickPhotos(photos.length);
       setPhotos((current) => [...current, ...picked].slice(0, MAX_RECORD_PHOTOS));
+      photosAdded(picked);
     } catch {
       setError('사진을 가져오지 못했어요. 글은 그대로 남아 있으니 다시 시도해주세요.');
     } finally {
       pickingRef.current = false;
       setPicking(false);
     }
+  }
+
+  async function openCamera() {
+    if (savingRef.current || pickingRef.current || photos.length >= MAX_RECORD_PHOTOS) return;
+    if (Platform.OS === 'web') { setError('사진 촬영은 Android·iOS 앱에서 사용할 수 있어요.'); return; }
+    pickingRef.current = true; setPicking(true); setError(''); setCaptureNotice(''); Keyboard.dismiss();
+    let opened = false;
+    try {
+      let permission = await Camera.getCameraPermissionsAsync();
+      if (!permission.granted && permission.canAskAgain) permission = await Camera.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        setError('촬영하려면 카메라 권한이 필요해요. 휴대폰의 앱 설정에서 허용하거나 갤러리에서 사진을 추가해주세요.');
+        return;
+      }
+      const enabled = await loadCaptureLocation() ?? false;
+      let saveLocation = false;
+      if (enabled) {
+        // 위치 권한이나 저장 서비스의 실패가 촬영까지 막지 않도록 분리한다.
+        try {
+          saveLocation = await configureCaptureLocation(true);
+          if (!saveLocation) setCaptureNotice('위치 권한이 없어 사진만 촬영해요. 위치 저장은 설정에서 다시 켤 수 있어요.');
+        } catch { setCaptureNotice('위치를 준비하지 못해 사진만 촬영해요.'); }
+      }
+      setCamera({ saveLocation }); opened = true;
+    } catch { setError('카메라를 준비하지 못했어요. 다시 시도하거나 갤러리에서 추가해주세요.'); }
+    finally { if (!opened) { pickingRef.current = false; setPicking(false); } }
+  }
+
+  function closeCamera() {
+    setCamera(null); pickingRef.current = false; setPicking(false);
+  }
+
+  function photoCaptured(photo: PhotoInput) {
+    if (photo.sourceUri) capturedFiles.current.add(photo.sourceUri);
+    setPhotos((current) => [...current, photo].slice(0, MAX_RECORD_PHOTOS));
+    photosAdded([photo]);
+    if (camera?.saveLocation && !photo.coordinates) setCaptureNotice('촬영 위치를 받지 못해 사진만 추가했어요. 장소는 직접 입력할 수 있어요.');
+    closeCamera();
   }
 
   function openDatePicker(mode: 'date' | 'time') {
@@ -99,6 +153,11 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   function removePhoto(id: string) {
     if (savingRef.current || pickingRef.current) return;
     setPhotos((current) => current.filter((photo) => photo.id !== id));
+    photoRemoved(id);
+    const photo = photos.find((item) => item.id === id);
+    if (photo?.sourceUri && capturedFiles.current.has(photo.sourceUri)) {
+      removeTemporaryPhoto(photo.sourceUri); capturedFiles.current.delete(photo.sourceUri);
+    }
     setError('');
   }
 
@@ -115,6 +174,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
 
   return (
     <SafeAreaView style={styles.screen}>
+      {camera && <CameraCapture saveLocation={camera.saveLocation} onCapture={photoCaptured} onCancel={closeCamera} />}
       {editingPlace && <PlaceForm place={place} onCancel={() => setEditingPlace(false)} onApply={(next) => { changePlace(next); setEditingPlace(false); setError(''); }} />}
       <Stack.Screen options={{ headerShown: false, gestureEnabled: !busy }} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
@@ -131,7 +191,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
             </Pressable>
           </View>
           {datePickerMode && <View>
-            <DateTimePicker value={displayDate} mode={datePickerMode} presentation="dialog" disabled={busy} is24Hour accentColor={theme.colors.olive}
+            <DateTimePicker value={displayDate} mode={datePickerMode} presentation="dialog" disabled={busy} is24Hour accentColor={theme.colors.olive} themeVariant={colorScheme}
               positiveButton={{ label: '확인' }} negativeButton={{ label: '취소' }}
               onDismiss={() => setDatePickerMode(null)}
               onValueChange={(_, selected) => {
@@ -146,22 +206,30 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
               }} />
             {Platform.OS !== 'android' && <Pressable accessibilityRole="button" onPress={() => setDatePickerMode(null)} style={styles.dateButton}><AppText style={styles.meta}>선택 완료</AppText></Pressable>}
           </View>}
-          {manualAt ? <AppText variant="caption" style={styles.captureHint}>직접 선택한 날짜와 시간으로 남겨요.</AppText>
-            : !record && photos.some((photo) => photo.capturedAt) && <AppText variant="caption" style={styles.captureHint}>첫 촬영 정보가 있는 사진의 시각으로 남겨요.</AppText>}
+          {manualAt && <AppText variant="caption" style={styles.captureHint}>직접 선택한 날짜와 시간으로 남겨요.</AppText>}
           {place && <View style={styles.placeRow}>
             <AppText style={styles.placeLabel}>⌖ {placeLabel(place)}</AppText>
             <Pressable accessibilityRole="button" accessibilityLabel="장소 제거" disabled={busy} onPress={() => { if (!savingRef.current && !pickingRef.current) changePlace(undefined); }} style={styles.dateButton}><AppText style={styles.attachLabel}>제거</AppText></Pressable>
           </View>}
+          {looking && <AppText variant="caption" style={styles.captureHint}>사진 위치의 주소를 찾고 있어요. 기다리지 않고 저장해도 괜찮아요.</AppText>}
+          {!!addressNotice && <AppText variant="caption" style={styles.captureHint}>{addressNotice}</AppText>}
+          {canRetry && !busy && <Pressable accessibilityRole="button" onPress={retryAddress} style={styles.dateButton}><AppText style={styles.attachLabel}>사진 위치로 주소 찾기</AppText></Pressable>}
           <PhotoAttachments photos={photos} disabled={busy} onRemove={removePhoto} onMove={movePhoto} />
           <TextInput accessibilityLabel="기록 내용" placeholder={photos.length ? '남기고 싶은 말이 있나요?' : '그냥 좀 피곤하다.\n그 정도만 남겨도 괜찮아요.'}
             placeholderTextColor={theme.colors.muted} value={memo} onChangeText={(value) => { setMemo(value); setError(''); }}
-            multiline textAlignVertical="top" editable={!busy} style={[styles.input, photos.length > 0 && styles.photoInput, { fontFamily: fonts.reading }]} />
+            multiline textAlignVertical="top" editable={!busy} keyboardAppearance={colorScheme} selectionColor={theme.colors.olive}
+            style={[styles.input, photos.length > 0 && styles.photoInput, { fontFamily: fonts.reading }]} />
           <View style={styles.attachRow}>
+            <Pressable accessibilityRole="button" accessibilityLabel="직접 사진 촬영" accessibilityState={{ disabled: busy || photos.length >= MAX_RECORD_PHOTOS }}
+              disabled={busy || photos.length >= MAX_RECORD_PHOTOS} onPress={() => void openCamera()} style={styles.attach}>
+              <AppText style={styles.attachLabel}>◎ 촬영</AppText>
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="사진 붙이기" accessibilityState={{ disabled: busy || photos.length >= MAX_RECORD_PHOTOS, busy: picking }} disabled={busy || photos.length >= MAX_RECORD_PHOTOS} onPress={() => void addPhotos()} style={styles.attach}>
               <AppText style={styles.attachLabel}>{picking ? '사진 가져오는 중…' : `▧  사진 ${photos.length ? '추가' : '붙이기'}`}</AppText>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={place ? "장소 변경" : "장소 추가"} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { Keyboard.dismiss(); setEditingPlace(true); }} style={styles.attach}><AppText style={styles.attachLabel}>⌖ {place ? "장소 변경" : "장소 추가"}</AppText></Pressable>
           </View>
+          {!!captureNotice && <AppText variant="caption" style={styles.captureHint}>{captureNotice}</AppText>}
         </ScrollView>
         {/* 입력 내용이 길어져도 저장 영역은 스크롤 밖에서 키보드 위에 유지한다. */}
         <View style={styles.footer}>
@@ -169,7 +237,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
           {!!error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canSave, busy: saving }}
             disabled={!canSave} onPress={save} style={[styles.save, !canSave && styles.disabled]}>
-            {saving ? <ActivityIndicator accessibilityLabel="저장 중" color={theme.colors.paper} /> : <AppText style={styles.saveLabel}>{record ? '수정한 내용 저장하기' : '이 순간 남기기'}</AppText>}
+            {saving ? <ActivityIndicator accessibilityLabel="저장 중" color={theme.colors.onOlive} /> : <AppText style={styles.saveLabel}>{record ? '수정한 내용 저장하기' : '이 순간 남기기'}</AppText>}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -177,7 +245,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   flex: { flex: 1 },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: theme.spacing.md },
@@ -191,7 +259,7 @@ const styles = StyleSheet.create({
   captureHint: { color: theme.colors.muted, marginBottom: theme.spacing.md },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.colors.selection, borderRadius: theme.radius.button, paddingHorizontal: 12, marginVertical: 8 },
   placeLabel: { flex: 1, fontSize: 11, lineHeight: 22, color: theme.colors.action },
-  attachRow: { flexDirection: 'row', gap: 10, paddingTop: 14, paddingBottom: 30 },
+  attachRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingTop: 14, paddingBottom: 30 },
   attach: { borderWidth: 1, borderColor: theme.colors.attachmentBorder, borderRadius: theme.radius.pill, paddingVertical: 9, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },
   attachLabel: { color: theme.colors.attachment, fontSize: 11 },
   footer: { flexShrink: 0, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.md, backgroundColor: theme.colors.paper },
@@ -199,5 +267,5 @@ const styles = StyleSheet.create({
   error: { color: theme.colors.error, fontSize: 11, lineHeight: 20, textAlign: 'center', marginTop: 14 },
   save: { backgroundColor: theme.colors.olive, padding: 16, borderRadius: theme.radius.button, minHeight: 49, marginTop: theme.spacing.sm, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.5 },
-  saveLabel: { color: theme.colors.white, fontSize: 13 },
+  saveLabel: { color: theme.colors.onOlive, fontSize: 13 },
 });

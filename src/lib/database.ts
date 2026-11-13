@@ -7,7 +7,7 @@ async function initializeDatabase() {
   try {
     await database.execAsync('PRAGMA journal_mode = WAL;');
     const version = await database.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    if ((version?.user_version ?? 0) > 4) {
+    if ((version?.user_version ?? 0) > 5) {
       throw new Error('지원하지 않는 DB 버전입니다.');
     }
     if (!version?.user_version) {
@@ -60,6 +60,15 @@ async function initializeDatabase() {
         await database.execAsync(`
           ALTER TABLE records ADD COLUMN place_json TEXT CHECK(place_json IS NULL OR json_valid(place_json));
           PRAGMA user_version = 4;
+        `);
+      });
+    }
+    if ((version?.user_version ?? 0) < 5) {
+      await database.withTransactionAsync(async () => {
+        await database.execAsync(`
+          ALTER TABLE records ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0 CHECK(is_favorite IN (0, 1));
+          CREATE INDEX records_favorites ON records(is_favorite, occurred_at DESC, id DESC);
+          PRAGMA user_version = 5;
         `);
       });
     }

@@ -1,11 +1,13 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { SettingsHeader } from '@/features/settings/SettingsHeader';
 import licenses from '@/features/settings/fontLicenses.json';
 
 export default function FontLicensesScreen() {
+  const styles = useThemedStyles(createStyles);
   return <SafeAreaView style={styles.screen}>
     <ScrollView contentContainerStyle={styles.content}>
       <SettingsHeader title="폰트 라이선스" />
@@ -19,7 +21,7 @@ export default function FontLicensesScreen() {
   </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: theme.spacing.xl },
   title: { fontSize: 25, marginBottom: theme.spacing.md },

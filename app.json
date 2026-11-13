@@ -6,13 +6,13 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "sai",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F8F7F2",
+        "backgroundColor": "#657452",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -31,7 +31,8 @@
         {
           "backgroundColor": "#F8F7F2",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120,
+          "dark": { "backgroundColor": "#1C1E1A", "image": "./assets/images/android-icon-foreground.png" }
         }
       ],
       "expo-sqlite",
@@ -43,7 +44,21 @@
           "microphonePermission": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      ["expo-camera", {
+        "cameraPermission": "사진을 촬영해 기록으로 남기기 위해 카메라 접근이 필요해요.",
+        "microphonePermission": false,
+        "recordAudioAndroid": false
+      }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "촬영 위치 함께 남기기를 켜면 촬영 당시 위치를 기록해요. 사진 좌표를 주소로 바꿀 때도 사용해요.",
+        "locationAlwaysPermission": false,
+        "locationAlwaysAndWhenInUsePermission": false,
+        "motionUsagePermission": false,
+        "isAndroidBackgroundLocationEnabled": false,
+        "isAndroidForegroundServiceEnabled": false,
+        "isIosBackgroundLocationEnabled": false
+      }]
     ]
   }
 }

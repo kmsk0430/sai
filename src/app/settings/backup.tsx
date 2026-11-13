@@ -1,14 +1,20 @@
+import { useDialog } from '@/components/DialogProvider';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, usePreventRemove } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Sharing from 'expo-sharing';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 import { SettingsHeader } from '@/features/settings/SettingsHeader';
 import { createBackup, discardBackup, prepareBackup, restoreBackup, type PreparedBackup } from '@/features/backup/repository';
 
 export default function BackupScreen() {
+  const showDialog = useDialog();
+  const styles = useThemedStyles(createStyles);
+  const { theme } = useTheme();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [progress, setProgress] = useState('');
@@ -17,7 +23,7 @@ export default function BackupScreen() {
   const [prepared, setPrepared] = useState<PreparedBackup | null>(null);
   const preparedRef = useRef<PreparedBackup | null>(null);
 
-  usePreventRemove(busy, () => Alert.alert('백업 처리 중이에요', '작업이 끝날 때까지 잠시 기다려주세요.'));
+  usePreventRemove(busy, () => showDialog('백업 처리 중이에요', '작업이 끝날 때까지 잠시 기다려주세요.'));
   useEffect(() => () => {
     if (preparedRef.current) discardBackup(preparedRef.current.directory);
   }, []);
@@ -66,7 +72,7 @@ export default function BackupScreen() {
 
   function confirmRestore() {
     if (!prepared || busyRef.current) return;
-    Alert.alert('백업 내용으로 교체할까요?',
+    showDialog('백업 내용으로 교체할까요?',
       `현재 기록 ${prepared.currentRecordCount}개를 지우고 백업의 기록 ${prepared.manifest.records.length}개로 교체해요. 먼저 현재 기록을 백업해두세요.`, [
         { text: '취소', style: 'cancel' },
         { text: '기록 교체하기', style: 'destructive', onPress: () => void run(async () => {
@@ -74,7 +80,7 @@ export default function BackupScreen() {
           try { await restoreBackup(prepared, setProgress); }
           finally { clearPrepared(); }
           setMessage(`기록 ${count}개를 복원했어요.`);
-          Alert.alert('복원했어요', `기록 ${count}개와 사진 ${prepared.manifest.files.length}장을 복원했어요.`, [
+          showDialog('복원했어요', `기록 ${count}개와 사진 ${prepared.manifest.files.length}장을 복원했어요.`, [
             { text: '홈에서 보기', onPress: () => router.dismissTo('/') },
           ]);
         }) },
@@ -130,7 +136,7 @@ export default function BackupScreen() {
   </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.xl, paddingTop: 12 },
   heading: { fontSize: 25, marginBottom: theme.spacing.md },
@@ -140,7 +146,7 @@ const styles = StyleSheet.create({
   section: { borderBottomWidth: 1, borderColor: theme.colors.border, paddingVertical: theme.spacing.md, gap: theme.spacing.sm },
   label: { fontSize: 17, color: theme.colors.ink, marginBottom: theme.spacing.sm },
   primary: { backgroundColor: theme.colors.olive, borderRadius: theme.radius.button, minHeight: 48, padding: 14, alignItems: 'center' },
-  primaryText: { color: theme.colors.paper },
+  primaryText: { color: theme.colors.onOlive },
   secondary: { borderWidth: 1, borderColor: theme.colors.actionBorder, borderRadius: theme.radius.button, minHeight: 48, padding: 14, alignItems: 'center' },
   secondaryText: { color: theme.colors.olive },
   disabled: { opacity: 0.45 },

@@ -1,6 +1,8 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 
 interface Props {
   loading?: boolean;
@@ -9,6 +11,8 @@ interface Props {
 }
 
 export function RecordFeedback({ loading, message, onRetry }: Props) {
+  const styles = useThemedStyles(createStyles);
+  const { theme } = useTheme();
   return (
     <View style={styles.container}>
       {loading ? <ActivityIndicator accessibilityLabel="기록 불러오는 중" color={theme.colors.olive} /> : (
@@ -23,7 +27,7 @@ export function RecordFeedback({ loading, message, onRetry }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg, gap: theme.spacing.md },
   message: { color: theme.colors.muted, textAlign: 'center', lineHeight: 24 },
   retry: { padding: theme.spacing.md },

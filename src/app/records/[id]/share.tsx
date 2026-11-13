@@ -6,7 +6,9 @@ import { captureRef, releaseCapture } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import type { File } from 'expo-file-system';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 import { RecordFeedback } from '@/features/records/components/RecordFeedback';
 import { getRecord } from '@/features/records/repository';
 import { useRecordQuery } from '@/features/records/hooks/useRecordQuery';
@@ -15,6 +17,8 @@ import { ShareCard, type CardSize } from '@/features/sharing/ShareCard';
 import { cleanupShareCards, keepShareCard, removeShareCard } from '@/features/sharing/files';
 
 export default function ShareScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { theme } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useCallback(() => getRecord(typeof id === 'string' ? id : ''), [id]);
   const { data: record, loading, failed, retry } = useRecordQuery(query);
@@ -86,8 +90,8 @@ export default function ShareScreen() {
         ] as const).map(([key, label, available]) => <View key={key} style={styles.option}>
           <AppText style={styles.optionLabel}>{label}{!available ? ' · 없음' : ''}</AppText>
           <Switch accessibilityLabel={label} disabled={!available || sharing} value={available && options[key]} onValueChange={(value) => toggle(key, value)}
-            thumbColor={available && options[key] ? theme.colors.olive : theme.colors.paper}
-            trackColor={{ false: theme.colors.border, true: theme.colors.selection }} ios_backgroundColor={theme.colors.border} />
+            thumbColor={available && options[key] ? theme.colors.olive : theme.colors.switchThumbOff}
+            trackColor={{ false: theme.colors.border, true: theme.colors.switchTrackOn }} ios_backgroundColor={theme.colors.border} />
         </View>)}
         {!hasCardContent(content) && <AppText style={styles.description}>공유할 내용을 하나 이상 선택해주세요.</AppText>}
         {imageFailed && <View><AppText accessibilityRole="alert" style={styles.error}>사진을 불러오지 못했어요. 다시 불러오거나 사진을 제외해주세요.</AppText><Pressable accessibilityRole="button" onPress={() => { setImageFailed(false); setAttempt((value) => value + 1); }} style={styles.back}><AppText style={styles.secondary}>사진 다시 불러오기</AppText></Pressable></View>}
@@ -96,13 +100,13 @@ export default function ShareScreen() {
     <View style={styles.footer}>
       {!!error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
       <Pressable accessibilityRole="button" accessibilityLabel="이미지로 공유하기" accessibilityState={{ disabled: !canShare, busy: sharing }} disabled={!canShare} onPress={() => void share()} style={[styles.share, !canShare && styles.disabled]}>
-        {sharing ? <ActivityIndicator accessibilityLabel="공유 준비 중" color={theme.colors.white} /> : <AppText style={styles.shareLabel}>이미지로 공유하기</AppText>}
+        {sharing ? <ActivityIndicator accessibilityLabel="공유 준비 중" color={theme.colors.onOlive} /> : <AppText style={styles.shareLabel}>이미지로 공유하기</AppText>}
       </Pressable>
     </View>
   </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', padding: theme.spacing.lg },
   back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
@@ -116,5 +120,5 @@ const styles = StyleSheet.create({
   error: { fontSize: 12, color: theme.colors.error, lineHeight: 22, marginBottom: 12 },
   share: { backgroundColor: theme.colors.olive, borderRadius: theme.radius.button, padding: 16, minHeight: 49, alignItems: 'center' },
   disabled: { opacity: 0.5 },
-  shareLabel: { color: theme.colors.white, fontSize: 13 },
+  shareLabel: { color: theme.colors.onOlive, fontSize: 13 },
 });

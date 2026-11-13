@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 import { useTypography } from '@/features/settings/TypographyProvider';
 import type { RecordPlace } from '@/features/records/types';
 import { normalizePlace, PLACE_ADDRESS_LIMIT, PLACE_NAME_LIMIT } from '@/features/places/place';
@@ -12,6 +14,8 @@ export function PlaceForm({ place, onApply, onCancel }: {
   onApply: (place: RecordPlace | undefined) => void;
   onCancel: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { theme, colorScheme } = useTheme();
   const { fonts } = useTypography();
   const [name, setName] = useState(place?.name ?? '');
   const [address, setAddress] = useState(place?.address ?? '');
@@ -24,14 +28,14 @@ export function PlaceForm({ place, onApply, onCancel }: {
           <AppText style={styles.description}>장소 이름이나 주소 중 하나만 적어도 괜찮아요.</AppText>
           <AppText style={styles.label}>장소 이름 · 선택</AppText>
           <TextInput accessibilityLabel="장소 이름" placeholder="예: 자주 가는 카페" placeholderTextColor={theme.colors.muted}
-            value={name} onChangeText={setName} maxLength={PLACE_NAME_LIMIT} style={[styles.input, { fontFamily: fonts.reading }]} />
+            value={name} onChangeText={setName} maxLength={PLACE_NAME_LIMIT} keyboardAppearance={colorScheme} selectionColor={theme.colors.olive} style={[styles.input, { fontFamily: fonts.reading }]} />
           <AppText style={styles.count}>{name.length} / {PLACE_NAME_LIMIT}</AppText>
           <AppText style={styles.label}>주소 · 선택</AppText>
           <TextInput accessibilityLabel="장소 주소" placeholder="예: 서울시 성동구 성수동" placeholderTextColor={theme.colors.muted}
-            value={address} onChangeText={setAddress} maxLength={PLACE_ADDRESS_LIMIT} multiline textAlignVertical="top"
+            value={address} onChangeText={setAddress} maxLength={PLACE_ADDRESS_LIMIT} multiline textAlignVertical="top" keyboardAppearance={colorScheme} selectionColor={theme.colors.olive}
             style={[styles.input, styles.address, { fontFamily: fonts.reading }]} />
           <AppText style={styles.count}>{address.length} / {PLACE_ADDRESS_LIMIT}</AppText>
-          <AppText style={styles.description}>장소 이름과 주소는 자유롭게 적어주세요. 현재 위치는 조회하지 않아요.</AppText>
+          <AppText style={styles.description}>장소 이름과 주소는 자유롭게 적어주세요. 여기서 입력한 장소는 자동 주소보다 우선해요.</AppText>
         </ScrollView>
         <View style={styles.footer}>
           <Pressable accessibilityRole="button" onPress={() => onApply(normalizePlace({ name, address, source: 'manual', coordinates: address.trim() === place?.address ? place.coordinates : undefined }))} style={styles.apply}>
@@ -43,7 +47,7 @@ export function PlaceForm({ place, onApply, onCancel }: {
   </Modal>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flexGrow: 1, padding: theme.spacing.lg, width: '100%', maxWidth: 600, alignSelf: 'center' },
   cancel: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
@@ -56,5 +60,5 @@ const styles = StyleSheet.create({
   count: { color: theme.colors.muted, fontSize: 10, textAlign: 'right', marginTop: 8, marginBottom: 12 },
   footer: { padding: theme.spacing.lg, width: '100%', maxWidth: 600, alignSelf: 'center' },
   apply: { backgroundColor: theme.colors.olive, borderRadius: theme.radius.button, minHeight: 49, padding: 16, alignItems: 'center' },
-  applyText: { color: theme.colors.white, fontSize: 13 },
+  applyText: { color: theme.colors.onOlive, fontSize: 13 },
 });

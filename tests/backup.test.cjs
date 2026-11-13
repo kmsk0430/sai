@@ -18,6 +18,13 @@ let freeSpace = 10_000_000_000;
 let selection;
 let failInsert = false;
 let failCopy = false;
+let failOnboardingWrite = false;
+let permission = { granted: false, canAskAgain: true };
+let requestedPermission = { granted: false, canAskAgain: true };
+let permissionRequests = 0;
+let failPermission = false;
+let failThemeWrite = false;
+let failFavoriteWrite = false;
 
 class Entry {
   constructor(...parts) {
@@ -67,6 +74,7 @@ const sqlite = new DatabaseSync(path.join(root, 'test.db'));
 sqlite.exec(`CREATE TABLE records (
   id INTEGER PRIMARY KEY AUTOINCREMENT, memo TEXT NOT NULL, occurred_at TEXT NOT NULL,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, photos_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(photos_json)),
+  is_favorite INTEGER NOT NULL DEFAULT 0 CHECK(is_favorite IN (0, 1)),
   place_json TEXT CHECK(place_json IS NULL OR json_valid(place_json)),
   CHECK(length(trim(memo)) > 0 OR json_array_length(photos_json) > 0)
 ); CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);`);
@@ -74,7 +82,10 @@ const database = {
   getAllAsync: async (sql, ...args) => sqlite.prepare(sql).all(...args),
   getFirstAsync: async (sql, ...args) => sqlite.prepare(sql).get(...args) ?? null,
   runAsync: async (sql, ...args) => {
+    if (failFavoriteWrite && sql.startsWith('UPDATE records SET is_favorite')) throw new Error('injected favorite failure');
     if (failInsert && sql.startsWith('INSERT INTO records')) throw new Error('injected DB failure');
+    if (failOnboardingWrite && sql.startsWith('INSERT INTO settings') && args[0] === 'onboarding-completed') throw new Error('injected onboarding failure');
+    if (failThemeWrite && sql.startsWith('INSERT INTO settings') && args[0] === 'appearance-mode') throw new Error('injected appearance failure');
     const result = sqlite.prepare(sql).run(...args);
     return { changes: Number(result.changes), lastInsertRowId: Number(result.lastInsertRowid) };
   },
@@ -88,6 +99,11 @@ const modules = new Map();
 function load(name) {
   if (name === 'expo-file-system') return { File, Directory, Paths, FileMode: { ReadOnly: 'read', WriteOnly: 'write' } };
   if (name === 'expo-document-picker') return { getDocumentAsync: async () => selection ?? { canceled: true } };
+  if (name === 'expo-location') return {
+    getForegroundPermissionsAsync: async () => { if (failPermission) throw new Error('permission unavailable'); return permission; },
+    requestForegroundPermissionsAsync: async () => { permissionRequests++; return requestedPermission; },
+  };
+  if (name === '@/constants/typography') return { DEFAULT_TYPOGRAPHY: 'gowun-batang', isTypographyId: (value) => ['pretendard', 'gowun-batang'].includes(value) };
   if (name === '@/lib/database') return { getDatabase: async () => database };
   if (!name.startsWith('@/')) return require(name);
   const filename = path.join(sourceRoot, `${name.slice(2)}.ts`);
@@ -104,6 +120,9 @@ function load(name) {
 const backup = load('@/features/backup/repository');
 const { validateManifest } = load('@/features/backup/manifest');
 const records = load('@/features/records/repository');
+const onboarding = load('@/features/onboarding/repository');
+const settings = load('@/features/settings/repository');
+const { lightTheme, darkTheme, resolveColorScheme } = load('@/constants/theme');
 const noop = () => {};
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nWQAAAAASUVORK5CYII=', 'base64');
 const at = '2020-01-02T04:14:00.000Z';
@@ -112,6 +131,9 @@ function reset() {
   sqlite.exec("DELETE FROM records; DELETE FROM sqlite_sequence; DELETE FROM settings; INSERT INTO settings VALUES ('typography-preset', 'pretendard')");
   for (const dir of [Paths.cache, Paths.document]) { fs.rmSync(dir.path, { recursive: true, force: true }); dir.create(); }
   selection = undefined; freeSpace = 10_000_000_000; failInsert = false; failCopy = false;
+  failOnboardingWrite = false; permissionRequests = 0; failPermission = false;
+  failThemeWrite = false; failFavoriteWrite = false;
+  permission = { granted: false, canAskAgain: true }; requestedPermission = { granted: false, canAskAgain: true };
   new Directory(Paths.document, 'photos').create();
 }
 async function seed() {
@@ -275,6 +297,225 @@ test('검사 후 저장 공간이 부족해져도 기존 기록은 보존', asyn
   await assert.rejects(backup.restoreBackup(prepared, noop), /저장 공간/);
   assert.equal((await records.getRecord('7')).photos[0].relativePath, 'original.png');
   assert.deepEqual(new Directory(Paths.document, 'photos').list().map((item) => item.name), ['original.png']);
+});
+
+test('과거 촬영 시각은 기록 날짜를 바꾸지 않고 수정 시 기존 날짜 유지', async () => {
+  reset();
+  const source = new File(Paths.cache, 'camera.jpg');
+  await source.write(image);
+  const photo = { id: 'dated', relativePath: 'dated.jpg', sourceUri: source.uri, capturedAt: at, coordinates: { latitude: 37.5, longitude: 127 } };
+  const before = Date.now();
+  const id = await records.createRecord({ memo: '사진 날짜와 별개', photos: [photo] });
+  const record = await records.getRecord(id);
+  assert.ok(Date.parse(record.occurredAt) >= before);
+  assert.equal(record.photos[0].capturedAt, at);
+  await records.updateRecord(id, { memo: '글 수정', photos: record.photos });
+  assert.equal((await records.getRecord(id)).occurredAt, record.occurredAt);
+});
+
+test('첫 안내 건너뛰기는 권한 조회 없이 완료·꺼짐을 저장하고 기존 기록 보존', async () => {
+  await seed();
+  assert.equal(await onboarding.hasCompletedOnboarding(), false);
+  failPermission = true;
+  await onboarding.completeOnboarding(false);
+  assert.equal(permissionRequests, 0);
+  assert.equal(await onboarding.hasCompletedOnboarding(), true);
+  assert.equal(await settings.loadCaptureLocation(), false);
+  assert.equal((await records.getRecord('7')).memo, '한글 · 줄바꿈\n바닷가 🌊');
+  assert.equal(new File(Paths.document, 'photos', 'original.png').exists, true);
+});
+
+test('첫 안내 위치 허용·거절·이미 허용된 권한·권한 서비스 실패 처리', async () => {
+  for (const decision of ['allow', 'deny', 'already', 'unavailable']) {
+    reset();
+    requestedPermission = { granted: decision === 'allow', canAskAgain: true };
+    permission = { granted: decision === 'already', canAskAgain: true };
+    failPermission = decision === 'unavailable';
+    await onboarding.completeOnboarding(true);
+    assert.equal(await onboarding.hasCompletedOnboarding(), true);
+    assert.equal(await settings.loadCaptureLocation(), decision === 'allow' || decision === 'already');
+    assert.equal(permissionRequests, decision === 'already' || decision === 'unavailable' ? 0 : 1);
+  }
+});
+
+test('첫 안내 저장 실패 시 두 설정을 함께 롤백하고 재시도 가능', async () => {
+  reset(); await settings.saveCaptureLocation(true);
+  failOnboardingWrite = true;
+  await assert.rejects(onboarding.completeOnboarding(false));
+  assert.equal(await onboarding.hasCompletedOnboarding(), false);
+  assert.equal(await settings.loadCaptureLocation(), true);
+  failOnboardingWrite = false;
+  await onboarding.completeOnboarding(false);
+  assert.equal(await onboarding.hasCompletedOnboarding(), true);
+  assert.equal(await settings.loadCaptureLocation(), false);
+});
+
+test('기록 복원은 첫 안내 완료 상태와 촬영 위치 설정을 덮어쓰지 않음', async () => {
+  const file = await seed(); select(file);
+  const prepared = await backup.prepareBackup(noop);
+  await onboarding.completeOnboarding(false);
+  await settings.saveCaptureLocation(true);
+  await settings.saveThemeMode('dark');
+  await backup.restoreBackup(prepared, noop);
+  assert.equal(await onboarding.hasCompletedOnboarding(), true);
+  assert.equal(await settings.loadCaptureLocation(), true);
+  assert.equal(await settings.loadThemeMode(), 'dark');
+});
+
+test('화면 모드 기본값·저장·잘못된 값 복구와 시스템 변경 해석', async () => {
+  reset();
+  assert.equal(await settings.loadThemeMode(), 'system');
+  for (const value of ['system', 'light', 'dark']) {
+    await settings.saveThemeMode(value);
+    assert.equal(await settings.loadThemeMode(), value);
+  }
+  await assert.rejects(settings.saveThemeMode('unknown'));
+  assert.equal(await settings.loadThemeMode(), 'dark');
+  sqlite.exec("UPDATE settings SET value = 'unknown' WHERE key = 'appearance-mode'");
+  assert.equal(await settings.loadThemeMode(), 'system');
+  assert.equal(resolveColorScheme('system', 'dark'), 'dark');
+  assert.equal(resolveColorScheme('system', 'light'), 'light');
+  assert.equal(resolveColorScheme('system', null), 'light');
+  assert.equal(resolveColorScheme('dark', 'light'), 'dark');
+  assert.equal(resolveColorScheme('light', 'dark'), 'light');
+});
+
+test('화면 모드 저장 실패 시 이전 선택과 기록 유지', async () => {
+  await seed();
+  await settings.saveThemeMode('light');
+  failThemeWrite = true;
+  await assert.rejects(settings.saveThemeMode('dark'));
+  assert.equal(await settings.loadThemeMode(), 'light');
+  assert.equal((await records.getRecord('7')).memo, '한글 · 줄바꿈\n바닷가 🌊');
+});
+
+test('라이트·다크 공통 토큰과 핵심 글자·버튼의 명암 대비', () => {
+  function luminance(hex) {
+    const channels = hex.slice(1).match(/../g).map((value) => parseInt(value, 16) / 255)
+      .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  }
+  function contrast(a, b) {
+    const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (values[0] + 0.05) / (values[1] + 0.05);
+  }
+  assert.deepEqual(Object.keys(lightTheme.colors).sort(), Object.keys(darkTheme.colors).sort());
+  for (const theme of [lightTheme, darkTheme]) {
+    assert.ok(contrast(theme.colors.ink, theme.colors.paper) >= 4.5);
+    assert.ok(contrast(theme.colors.onOlive, theme.colors.olive) >= 4.5);
+  }
+  for (const role of ['muted', 'hint', 'error', 'action']) {
+    assert.ok(contrast(darkTheme.colors[role], darkTheme.colors.paper) >= 4.5, role);
+    assert.ok(contrast(darkTheme.colors[role], darkTheme.colors.surface) >= 4.5, `${role} on surface`);
+  }
+});
+
+test('메모·장소 이름·주소 검색과 여러 단어, 특수문자 검색', async () => {
+  await seed();
+  await records.createRecord({ memo: "100%_확인 \\ path ' OR 1=1 --", photos: [], occurredAt: at });
+  const search = (text) => records.searchRecords({ text, favoritesOnly: false, limit: 50 });
+  for (const text of ['한글', '산책길', '서울 어딘가', '한글 서울', '🌊']) {
+    assert.deepEqual((await search(text)).map((row) => row.id), ['7'], text);
+  }
+  for (const text of ['%', '_', '\\', "' OR 1=1 --"]) {
+    assert.equal((await search(text)).length, 1, text);
+    assert.notEqual((await search(text))[0].id, '7');
+  }
+  assert.equal((await search('없는 단어')).length, 0);
+  assert.equal((await search('   ')).length, 2);
+});
+
+test('검색은 전체 DB를 대상으로 시각·ID 순서와 분할 조회를 유지', async () => {
+  reset();
+  const first = await records.createRecord({ memo: '찾기 OLD', photos: [], occurredAt: at });
+  for (let i = 0; i < 55; i++) await records.createRecord({ memo: `다른 글 ${i}`, photos: [], occurredAt: '2026-01-01T00:00:00Z' });
+  assert.equal((await records.searchRecords({ text: 'old', favoritesOnly: false, limit: 50 }))[0].id, first);
+  const firstPage = await records.searchRecords({ text: '', favoritesOnly: false, limit: 50 });
+  const nextPage = await records.searchRecords({ text: '', favoritesOnly: false, limit: 100 });
+  assert.equal(firstPage.length, 50);
+  assert.equal(nextPage.length, 56);
+  assert.deepEqual(nextPage.slice(0, 50), firstPage);
+  assert.equal(nextPage.at(-1).id, first);
+});
+
+test('즐겨찾기 저장·해제와 기존 기록 수정은 내용·사진·장소·기록 시각 보존', async () => {
+  await seed();
+  const original = await records.getRecord('7');
+  assert.equal(original.isFavorite, false);
+  await records.setRecordFavorite('7', true);
+  let result = await records.getRecord('7');
+  for (const key of ['memo', 'photos', 'place', 'occurredAt', 'createdAt']) assert.deepEqual(result[key], original[key]);
+  assert.equal(result.isFavorite, true);
+  await records.updateRecord('7', { memo: '수정한 한마디', photos: result.photos });
+  assert.equal((await records.getRecord('7')).isFavorite, true);
+  assert.equal((await records.searchRecords({ text: '산책길', favoritesOnly: true, limit: 50 })).length, 1);
+  assert.equal((await records.searchRecords({ text: '불일치', favoritesOnly: true, limit: 50 })).length, 0);
+  await records.setRecordFavorite('7', false);
+  assert.equal((await records.searchRecords({ text: '', favoritesOnly: true, limit: 50 })).length, 0);
+});
+
+test('즐겨찾기 쓰기 실패·없는 기록은 기존 데이터 유지', async () => {
+  await seed();
+  const before = await records.getRecord('7');
+  failFavoriteWrite = true;
+  await assert.rejects(records.setRecordFavorite('7', true));
+  failFavoriteWrite = false;
+  assert.deepEqual(await records.getRecord('7'), before);
+  await assert.rejects(records.setRecordFavorite('999', true), records.RecordNotFoundError);
+  await assert.rejects(records.setRecordFavorite('bad', true), records.RecordNotFoundError);
+});
+
+test('v2 백업은 즐겨찾기를 왕복하고 v1 백업은 해제 상태로 복원', async () => {
+  await seed(); await records.setRecordFavorite('7', true);
+  const file = await backup.createBackup(noop);
+  const manifest = JSON.parse(Buffer.from(unzipSync(fs.readFileSync(file.path))['manifest.json']).toString());
+  assert.equal(manifest.version, 2);
+  assert.equal(manifest.records[0].isFavorite, true);
+  select(file);
+  await backup.restoreBackup(await backup.prepareBackup(noop), noop);
+  assert.equal((await records.getRecord('7')).isFavorite, true);
+  const legacy = changedZip(file, (entries) => {
+    const data = JSON.parse(Buffer.from(entries['manifest.json']).toString());
+    data.version = 1; delete data.records[0].isFavorite;
+    entries['manifest.json'] = Buffer.from(JSON.stringify(data));
+  });
+  select(legacy);
+  await backup.restoreBackup(await backup.prepareBackup(noop), noop);
+  assert.equal((await records.getRecord('7')).isFavorite, false);
+  manifest.records[0].isFavorite = 'true';
+  assert.throws(() => validateManifest(manifest));
+});
+
+test('DB v4→v5는 기록·사진·설정·ID 순번을 보존하고 신규 DB도 초기화', async () => {
+  for (const legacy of [true, false]) {
+    const db = new DatabaseSync(':memory:');
+    if (legacy) db.exec(`CREATE TABLE records (id INTEGER PRIMARY KEY AUTOINCREMENT, memo TEXT, occurred_at TEXT, created_at TEXT, updated_at TEXT, photos_json TEXT, place_json TEXT);
+      CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
+      INSERT INTO records VALUES (7, '기존 글', '${at}', '${at}', '${at}', '[]', NULL);
+      INSERT INTO settings VALUES ('appearance-mode', 'dark');
+      UPDATE sqlite_sequence SET seq = 80 WHERE name = 'records'; PRAGMA user_version = 4;`);
+    const wrapper = {
+      execAsync: async (sql) => db.exec(sql),
+      getFirstAsync: async (sql) => db.prepare(sql).get(),
+      withTransactionAsync: async (fn) => { db.exec('BEGIN'); try { await fn(); db.exec('COMMIT'); } catch (error) { db.exec('ROLLBACK'); throw error; } },
+      closeAsync: async () => db.close(),
+    };
+    const filename = path.join(sourceRoot, 'lib/database.ts');
+    const migration = new Module(filename);
+    migration.require = (name) => name === 'expo-sqlite' ? { openDatabaseAsync: async () => wrapper } : require(name);
+    migration._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, filename);
+    await migration.exports.getDatabase();
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5);
+    if (legacy) {
+      assert.equal(db.prepare('SELECT is_favorite FROM records').get().is_favorite, 0);
+      assert.equal(db.prepare('SELECT memo FROM records').get().memo, '기존 글');
+      assert.equal(db.prepare('SELECT value FROM settings').get().value, 'dark');
+      assert.equal(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'records'").get().seq, 80);
+    }
+    if (!legacy) db.exec("INSERT INTO records (memo, occurred_at, created_at, updated_at) VALUES ('new', 'now', 'now', 'now')");
+    assert.throws(() => db.exec('UPDATE records SET is_favorite = 2'));
+    db.close();
+  }
 });
 
 after(() => { sqlite.close(); fs.rmSync(root, { recursive: true, force: true }); });

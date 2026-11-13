@@ -25,5 +25,5 @@ export function useRecordQuery<T>(query: () => Promise<T>) {
 
   // 이미 받은 데이터가 있으면 다시 조회하는 동안에도 화면을 유지한다.
   // 로딩 표시로 바꾸면 목록이 다시 만들어져 스크롤 위치를 잃는다.
-  return { data, loading: loading && data === undefined, failed, retry: () => setAttempt((value) => value + 1) };
+  return { data, updateData: setData, loading: loading && data === undefined, failed, retry: () => setAttempt((value) => value + 1) };
 }

@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 
 export function SettingsHeader({ title }: { title: string }) {
+  const styles = useThemedStyles(createStyles);
   return <View style={styles.row}>
     <Pressable accessibilityRole="button" accessibilityLabel="뒤로가기" style={styles.back} onPress={() => {
       if (router.canGoBack()) router.back();
@@ -16,7 +18,7 @@ export function SettingsHeader({ title }: { title: string }) {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.lg },
   back: { minHeight: 44, minWidth: 80, justifyContent: 'center' },
   backLabel: { color: theme.colors.back },

@@ -16,13 +16,14 @@ export interface RecordPhoto {
   width?: number;
   height?: number;
   capturedAt?: string;
-  /** 사진에서 제공된 촬영 좌표. 현재 기기 위치로 대체하지 않는다. */
+  /** 사진 메타데이터 또는 앱 내 촬영 당시의 좌표. 갤러리 사진에 현재 위치를 대신 넣지 않는다. */
   coordinates?: { latitude: number; longitude: number };
 }
 
 export interface MomentRecord {
   id: string;
   memo: string;
+  isFavorite: boolean;
   photos: RecordPhoto[];
   occurredAt: string;
   createdAt: string;
@@ -30,4 +31,4 @@ export interface MomentRecord {
   place?: RecordPlace;
 }
 
-export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_FORMAT_VERSION = 2;

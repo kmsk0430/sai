@@ -74,7 +74,7 @@ function place(value: unknown): RecordPlace | undefined {
 export function validateManifest(value: unknown): BackupManifest {
   const input = object(value);
   if (input.format !== 'sai-backup') return invalid();
-  if (input.version !== BACKUP_FORMAT_VERSION) throw new Error('지원하지 않는 백업 버전이에요. 앱 버전을 확인해주세요.');
+  if (input.version !== 1 && input.version !== BACKUP_FORMAT_VERSION) throw new Error('지원하지 않는 백업 버전이에요. 앱 버전을 확인해주세요.');
   if (!Array.isArray(input.records) || input.records.length > BACKUP_LIMITS.records
     || !Array.isArray(input.files) || input.files.length > BACKUP_LIMITS.photos) return invalid();
   const ids = new Set<string>();
@@ -93,7 +93,8 @@ export function validateManifest(value: unknown): BackupManifest {
       if (referenced.has(item.relativePath)) return invalid();
       referenced.add(item.relativePath);
     }
-    return { id, memo, photos, place: place(row.place), occurredAt: date(row.occurredAt), createdAt: date(row.createdAt), updatedAt: date(row.updatedAt) };
+    if (input.version === 2 && typeof row.isFavorite !== 'boolean') return invalid();
+    return { id, memo, isFavorite: input.version === 1 ? false : row.isFavorite as boolean, photos, place: place(row.place), occurredAt: date(row.occurredAt), createdAt: date(row.createdAt), updatedAt: date(row.updatedAt) };
   });
   let total = 0;
   const paths = new Set<string>();

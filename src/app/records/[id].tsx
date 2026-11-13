@@ -1,21 +1,30 @@
+import { useDialog } from '@/components/DialogProvider';
 import { placeLabel } from '@/features/places/place';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 import { RecordImage } from '@/features/photos/RecordImage';
-import { deleteRecord, getRecord } from '@/features/records/repository';
+import { deleteRecord, getRecord, setRecordFavorite } from '@/features/records/repository';
 import { englishMonth, formatTime } from '@/features/records/format';
 import { useRecordQuery } from '@/features/records/hooks/useRecordQuery';
 import { RecordFeedback } from '@/features/records/components/RecordFeedback';
 import { RecordHeader } from '@/features/records/components/RecordHeader';
 
 export default function RecordDetailScreen() {
+  const showDialog = useDialog();
+  const styles = useThemedStyles(createStyles);
+  const { theme } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useCallback(() => getRecord(typeof id === 'string' ? id : ''), [id]);
-  const { data: record, loading, failed, retry } = useRecordQuery(query);
+  const { data: record, loading, failed, retry, updateData } = useRecordQuery(query);
+  const [favoriting, setFavoriting] = useState(false);
+  const [favoriteError, setFavoriteError] = useState('');
+  const favoritingRef = useRef(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const deletingRef = useRef(false);
@@ -40,10 +49,24 @@ export default function RecordDetailScreen() {
     router.dismissTo('/');
   }
 
+  async function toggleFavorite() {
+    if (!record || favoritingRef.current || deletingRef.current) return;
+    favoritingRef.current = true;
+    setFavoriting(true);
+    setFavoriteError('');
+    try {
+      const next = !record.isFavorite;
+      await setRecordFavorite(record.id, next);
+      updateData({ ...record, isFavorite: next });
+    } catch {
+      setFavoriteError('아끼는 순간을 저장하지 못했어요. 다시 눌러주세요.');
+    } finally { favoritingRef.current = false; setFavoriting(false); }
+  }
+
   function confirmDelete() {
-    if (deletingRef.current || confirmingRef.current) return;
+    if (deletingRef.current || favoritingRef.current || confirmingRef.current) return;
     confirmingRef.current = true;
-    Alert.alert('기록을 삭제할까요?', '삭제한 기록은 되돌릴 수 없어요.', [
+    showDialog('기록을 삭제할까요?', '삭제한 기록은 되돌릴 수 없어요.', [
       { text: '취소', style: 'cancel', onPress: () => { confirmingRef.current = false; } },
       { text: '삭제', style: 'destructive', onPress: () => { confirmingRef.current = false; void performDelete(); } },
     ], { cancelable: true, onDismiss: () => { confirmingRef.current = false; } });
@@ -79,8 +102,12 @@ export default function RecordDetailScreen() {
             </View>
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleting }} disabled={deleting} onPress={() => router.push({ pathname: '/records/[id]/share', params: { id: record.id } })} style={styles.action}><AppText style={styles.actionLabel}>↗ 이 순간 꾸미기</AppText></Pressable>
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: true }} disabled style={styles.action}><AppText style={styles.actionLabel}>☆ 아끼는 순간</AppText></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="아끼는 순간" accessibilityState={{ selected: !!record.isFavorite, disabled: favoriting || deleting, busy: favoriting }} disabled={favoriting || deleting}
+                onPress={() => void toggleFavorite()} style={[styles.action, record.isFavorite && styles.favoriteSelected]}>
+                <AppText style={styles.actionLabel}>{record.isFavorite ? '★ 아끼는 순간' : '☆ 아끼는 순간'}</AppText>
+              </Pressable>
             </View>
+            {!!favoriteError && <AppText accessibilityRole="alert" style={styles.deleteError}>{favoriteError}</AppText>}
             {!!deleteError && <AppText accessibilityRole="alert" style={styles.deleteError}>{deleteError}</AppText>}
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleting, busy: deleting }} disabled={deleting} onPress={confirmDelete} style={styles.delete}>
               {deleting ? <ActivityIndicator accessibilityLabel="기록 삭제 중" color={theme.colors.olive} /> : <AppText style={styles.deleteLabel}>기록 삭제</AppText>}
@@ -92,7 +119,7 @@ export default function RecordDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: 30 },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 30, marginBottom: 24 },
@@ -108,6 +135,7 @@ const styles = StyleSheet.create({
   end: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.detailBorder, paddingBottom: 30 },
   small: { fontSize: 10, color: theme.colors.hint },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 23 },
+  favoriteSelected: { backgroundColor: theme.colors.selection, borderColor: theme.colors.olive },
   action: { borderWidth: 1, borderColor: theme.colors.actionBorder, borderRadius: theme.radius.pill, padding: 10, minHeight: 44, justifyContent: 'center' },
   delete: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingVertical: theme.spacing.sm },
   deleteLabel: { fontSize: 11, color: theme.colors.error },

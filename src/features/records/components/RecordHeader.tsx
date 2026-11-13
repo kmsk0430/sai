@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 
 interface Props {
   detail?: boolean;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function RecordHeader({ detail = false, saving = false, editing = false, onEdit }: Props) {
+  const styles = useThemedStyles(createStyles);
   function goBack() {
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -31,7 +33,7 @@ export function RecordHeader({ detail = false, saving = false, editing = false, 
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 24 },
   back: { minHeight: 44, justifyContent: 'center', minWidth: 76 },
   backLabel: { fontSize: 13, color: theme.colors.back },

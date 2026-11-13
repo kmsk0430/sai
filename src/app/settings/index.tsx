@@ -3,12 +3,18 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 import { DEFAULT_TYPOGRAPHY, typographyOrder, typographyPresets, type TypographyId } from '@/constants/typography';
 import { useTypography } from '@/features/settings/TypographyProvider';
 import { SettingsHeader } from '@/features/settings/SettingsHeader';
+import { CaptureLocationSetting } from '@/features/settings/CaptureLocationSetting';
+import { AppearanceSetting } from '@/features/settings/AppearanceSetting';
 
 export default function SettingsScreen() {
+  const styles = useThemedStyles(createStyles);
+  const { theme } = useTheme();
   const { selected, saving, selectTypography } = useTypography();
   const [error, setError] = useState('');
 
@@ -24,10 +30,12 @@ export default function SettingsScreen() {
   return <SafeAreaView style={styles.screen}>
     <ScrollView contentContainerStyle={styles.content}>
       <SettingsHeader title="설정" />
+      <AppearanceSetting />
       <Pressable accessibilityRole="button" onPress={() => router.push('/settings/backup')} style={styles.backup}>
         <AppText style={styles.optionName}>기록 백업과 복원  ›</AppText>
         <AppText variant="caption">사진과 글을 파일로 안전하게 보관해요.</AppText>
       </Pressable>
+      <CaptureLocationSetting />
       <AppText variant="title" style={styles.heading}>나에게 편한 글씨</AppText>
       <AppText variant="caption" style={styles.description}>기록을 읽고 쓰는 글꼴을 골라보세요.{ '\n' }선택한 글꼴은 모든 화면에 적용돼요.</AppText>
       <View accessibilityRole="radiogroup" accessibilityLabel="글꼴 선택" style={styles.options}>
@@ -61,7 +69,7 @@ export default function SettingsScreen() {
   </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: theme.spacing.xl },
   heading: { fontSize: 25, marginTop: 18, marginBottom: 12 },

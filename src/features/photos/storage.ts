@@ -10,6 +10,11 @@ export function getPhotoUri(photo: RecordPhoto): string {
   return new File(photoDirectory(), photo.relativePath).uri;
 }
 
+export function removeTemporaryPhoto(uri: string) {
+  if (!uri.startsWith(Paths.cache.uri)) return;
+  try { const file = new File(uri); if (file.exists) file.delete(); } catch { /* OS의 캐시 정리에 맡긴다. */ }
+}
+
 export function removePhotoFiles(photos: readonly RecordPhoto[]) {
   for (const photo of photos) {
     if (!isPhotoPath(photo.relativePath)) continue;

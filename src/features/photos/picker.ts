@@ -1,8 +1,6 @@
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { MAX_RECORD_PHOTOS, type PhotoInput } from '@/features/photos/types';
-import { PHOTO_METADATA_ENABLED, readCapturedAt, readPhotoCoordinates } from '@/features/photos/metadata';
-
-let photoSequence = 0;
+import { makePhotoInput } from '@/features/photos/input';
 
 export async function pickPhotos(currentCount: number): Promise<PhotoInput[]> {
   const remaining = MAX_RECORD_PHOTOS - currentCount;
@@ -10,17 +8,9 @@ export async function pickPhotos(currentCount: number): Promise<PhotoInput[]> {
   // 사진 목록을 직접 조회하지 않고 기본 선택창에서 사용자가 고른 사진만 처리한다.
   const result = await launchImageLibraryAsync({
     mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining,
-    orderedSelection: true, quality: 1, exif: PHOTO_METADATA_ENABLED,
+    orderedSelection: true, quality: 1, exif: true,
   });
   if (result.canceled) return [];
-  return result.assets.slice(0, remaining).map((asset) => {
-    // 권한 없이 쓰는 기본 선택창은 GPS를 제거하고 넘겨주므로, 스위치를 켜도 좌표는 대부분 비어 있다.
-    const coordinates = PHOTO_METADATA_ENABLED ? readPhotoCoordinates(asset.exif) : undefined;
-    const extension = (asset.fileName ?? asset.uri).split(/[?#]/)[0].split('.').pop()?.toLowerCase();
-    const mimeExtensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'image/gif': 'gif', 'image/avif': 'avif' };
-    const format = mimeExtensions[asset.mimeType ?? ''] ?? (extension && /^(jpe?g|png|webp|heic|heif|gif|avif)$/.test(extension) ? extension : 'jpg');
-    const id = `${Date.now().toString(36)}-${(++photoSequence).toString(36)}-${Math.random().toString(36).slice(2)}`;
-    return { id, relativePath: `${id}.${format}`, sourceUri: asset.uri,
-      width: asset.width || undefined, height: asset.height || undefined, capturedAt: PHOTO_METADATA_ENABLED ? readCapturedAt(asset.exif) : undefined, coordinates };
-  });
+  // 선택기가 제공한 정보만 사용한다. GPS를 더 읽으려고 사진함·미디어 위치 권한을 요청하지 않는다.
+  return result.assets.slice(0, remaining).map(makePhotoInput);
 }

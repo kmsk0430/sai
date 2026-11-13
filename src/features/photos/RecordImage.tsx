@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import type { PhotoInput } from '@/features/photos/types';
 import { getPhotoUri } from '@/features/photos/storage';
 
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function RecordImage({ photo, label, style, contain = false }: Props) {
+  const styles = useThemedStyles(createStyles);
   const [failed, setFailed] = useState(false);
   const uri = photo.sourceUri ?? getPhotoUri(photo);
   return <View style={[styles.frame, style]}>
@@ -24,7 +26,7 @@ export function RecordImage({ photo, label, style, contain = false }: Props) {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   frame: { overflow: 'hidden', borderRadius: 3, backgroundColor: theme.colors.selection },
   image: { width: '100%', height: '100%' },
   fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.sm },

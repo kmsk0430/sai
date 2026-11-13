@@ -1,17 +1,19 @@
-import { placeLabel } from '@/features/places/place';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
-import { theme } from '@/constants/theme';
-import { RecordImage } from '@/features/photos/RecordImage';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { RecordCard } from '@/features/records/components/RecordCard';
+import { RecordNavigation } from '@/features/records/components/RecordNavigation';
 import { listRecords } from '@/features/records/repository';
-import { formatTime, localDateKey } from '@/features/records/format';
+import { localDateKey } from '@/features/records/format';
 import { useRecordQuery } from '@/features/records/hooks/useRecordQuery';
 import { RecordFeedback } from '@/features/records/components/RecordFeedback';
 
 export default function HomeScreen() {
+  const styles = useThemedStyles(createStyles);
   const [limit, setLimit] = useState(50);
   const query = useCallback(() => listRecords(limit), [limit]);
   const { data: records, loading, failed, retry } = useRecordQuery(query);
@@ -59,35 +61,19 @@ export default function HomeScreen() {
                   <AppText style={styles.date}>{String(date.getMonth() + 1).padStart(2, '0')}.{String(date.getDate()).padStart(2, '0')} {date.toLocaleDateString('ko-KR', { weekday: 'long' })}</AppText>
                   <View style={styles.rule} />
                 </View>}
-                <Pressable accessibilityRole="button" accessibilityLabel={`${date.toLocaleDateString('ko-KR')} 기록, ${item.memo.slice(0, 80)}`}
-                  onPress={() => router.push({ pathname: '/records/[id]', params: { id: item.id } })} style={item.photos.length ? styles.photoCard : styles.card}>
-                  {!!item.photos.length && <RecordImage key={item.photos[0].id} photo={item.photos[0]} label={`기록 사진${item.photos.length > 1 ? ` 외 ${item.photos.length - 1}장` : ''}`} style={styles.cover} />}
-                  {item.place && <AppText style={styles.place}>⌖ {placeLabel(item.place)}</AppText>}
-                  {!!item.memo && <AppText variant="body" numberOfLines={5} style={[styles.memo, item.photos.length > 0 && styles.photoMemo]}>{item.memo}</AppText>}
-                  <AppText style={styles.time}>{formatTime(item.occurredAt)} · {item.photos.length ? `사진 ${item.photos.length}장` : '글로 남긴 순간'}</AppText>
-                </Pressable>
+                <RecordCard record={item} />
               </>;
             }}
             ListFooterComponent={records?.length === limit ? <Pressable accessibilityRole="button" onPress={() => setLimit((value) => value + 50)} style={styles.more}><AppText style={styles.date}>이전 기록 더 보기</AppText></Pressable> : undefined}
           />
         )}
-        <View style={styles.bottom}>
-          <View accessibilityRole="tab" accessibilityState={{ selected: true }} style={styles.navItem}>
-            <AppText variant="symbol" style={styles.navIcon}>▤</AppText><AppText style={styles.navSelected}>기록</AppText>
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="순간 남기기" onPress={() => router.push('/records/new')} style={styles.add}>
-            <AppText variant="symbol" style={styles.addLabel}>+</AppText>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="찾기" accessibilityState={{ disabled: true }} disabled style={styles.navItem}>
-            <AppText variant="symbol" style={styles.searchIcon}>⌕</AppText><AppText style={styles.navLabel}>찾기</AppText>
-          </Pressable>
-        </View>
+        <RecordNavigation active="home" />
       </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.spacing.lg, paddingTop: 14, paddingBottom: 12 },
@@ -106,20 +92,5 @@ const styles = StyleSheet.create({
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: theme.spacing.lg, marginBottom: 13 },
   date: { color: theme.colors.date, fontSize: 10, letterSpacing: 1 },
   rule: { height: 1, backgroundColor: theme.colors.border, flex: 1 },
-  card: { borderLeftWidth: 2, borderLeftColor: theme.colors.quoteBorder, paddingLeft: 16, paddingRight: 12, paddingVertical: 8, marginHorizontal: theme.spacing.lg, marginBottom: 25 },
-  photoCard: { marginHorizontal: theme.spacing.lg, marginBottom: 24 },
-  cover: { width: '100%', height: 235, marginBottom: 13 },
-  photoMemo: { fontSize: 14, lineHeight: 25.2 },
-  memo: { color: theme.colors.ink, fontSize: 17, lineHeight: 30.6, marginBottom: 8 },
-  place: { fontSize: 10, lineHeight: 20, color: theme.colors.action, marginBottom: 8 },
-  time: { color: theme.colors.subtle, fontSize: 9, lineHeight: 16 },
-  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: theme.colors.navBorder, paddingTop: 12, paddingHorizontal: 26, paddingBottom: 19 },
-  navItem: { minWidth: 44, minHeight: 49, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  navIcon: { fontSize: 20, lineHeight: 24, color: theme.colors.navActive },
-  searchIcon: { fontSize: 24, lineHeight: 24, color: theme.colors.navMuted },
-  navSelected: { color: theme.colors.navActive, fontSize: 10 },
-  navLabel: { color: theme.colors.navMuted, fontSize: 10 },
-  add: { backgroundColor: theme.colors.olive, borderRadius: theme.radius.round, width: 49, height: 49, alignItems: 'center', justifyContent: 'center', elevation: 3, shadowColor: theme.colors.shadow, shadowOpacity: 0.13, shadowOffset: { width: 0, height: 4 }, shadowRadius: 6 },
-  addLabel: { color: theme.colors.white, fontSize: 27, lineHeight: 32, includeFontPadding: false, textAlign: 'center' },
   more: { padding: theme.spacing.md, alignItems: 'center' },
 });

@@ -3,7 +3,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { loadAsync } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { DEFAULT_TYPOGRAPHY, fontAssets, typographyPresets, type TypographyId } from '@/constants/typography';
-import { theme } from '@/constants/theme';
+import type { AppTheme } from '@/constants/theme';
+import { useThemedStyles } from '@/features/appearance/useThemedStyles';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 import { loadTypography, saveTypography } from '@/features/settings/repository';
 
 interface TypographyContextValue {
@@ -16,6 +18,8 @@ interface TypographyContextValue {
 const TypographyContext = createContext<TypographyContextValue | null>(null);
 
 export function TypographyProvider({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
+  const { theme } = useTheme();
   const [selected, setSelected] = useState<TypographyId>(DEFAULT_TYPOGRAPHY);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -75,7 +79,7 @@ export function useTypography() {
   return context;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   startup: { flex: 1, backgroundColor: theme.colors.paper, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg, gap: theme.spacing.md },
   message: { color: theme.colors.ink, fontSize: 14, textAlign: 'center' },
   retry: { padding: theme.spacing.md },

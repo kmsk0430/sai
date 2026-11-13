@@ -1,11 +1,3 @@
-/**
- * 사진의 EXIF(촬영 시각·GPS)를 읽을지 정하는 스위치. 꺼져 있으면 기록 시각은 글을 쓴 시각이다.
- * 사진마다 정보 유무가 달라 결과가 들쭉날쭉해서 꺼 두었다.
- * true로 바꾸면 촬영 시각이 새 기록의 시각으로 쓰인다. 좌표를 주소로 바꾸는 부분은 권한과 패키지가 필요해
- * 앱에서 빼고 docs/archive/photo-location에 보관했다. 경위는 docs/photo-location.md 참고.
- */
-export const PHOTO_METADATA_ENABLED: boolean = false;
-
 export function readCapturedAt(exif: Record<string, unknown> | null | undefined): string | undefined {
   const value = exif?.DateTimeOriginal;
   if (typeof value !== 'string') return undefined;
@@ -50,5 +42,5 @@ export function readPhotoCoordinates(exif: Record<string, unknown> | null | unde
   }
   const latitude = coordinate(exif?.GPSLatitude, exif?.GPSLatitudeRef, true);
   const longitude = coordinate(exif?.GPSLongitude, exif?.GPSLongitudeRef, false);
-  return latitude === undefined || longitude === undefined ? undefined : { latitude, longitude };
+  return latitude === undefined || longitude === undefined || (latitude === 0 && longitude === 0) ? undefined : { latitude, longitude };
 }

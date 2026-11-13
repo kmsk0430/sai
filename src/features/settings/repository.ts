@@ -1,7 +1,10 @@
 import { DEFAULT_TYPOGRAPHY, isTypographyId, type TypographyId } from '@/constants/typography';
 import { getDatabase } from '@/lib/database';
+import { isThemeMode, type ThemeMode } from '@/constants/theme';
 
 const TYPOGRAPHY_KEY = 'typography-preset';
+const CAPTURE_LOCATION_KEY = 'capture-location';
+const THEME_MODE_KEY = 'appearance-mode';
 const legacyTypography: Record<string, TypographyId> = {
   A: 'pretendard', B: 'gowun-batang', C: 'gowun-dodum',
 };
@@ -30,4 +33,29 @@ export async function saveTypography(value: TypographyId) {
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     TYPOGRAPHY_KEY, value,
   );
+}
+
+/** null이면 아직 선택하지 않은 상태이며, 첫 실행 안내에서 선택한다. */
+export async function loadCaptureLocation(): Promise<boolean | null> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', CAPTURE_LOCATION_KEY);
+  return row ? row.value === 'on' : null;
+}
+
+export async function saveCaptureLocation(enabled: boolean) {
+  const database = await getDatabase();
+  await database.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    CAPTURE_LOCATION_KEY, enabled ? 'on' : 'off');
+}
+
+export async function loadThemeMode(): Promise<ThemeMode> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', THEME_MODE_KEY);
+  return isThemeMode(row?.value) ? row.value : 'system';
+}
+
+export async function saveThemeMode(value: ThemeMode) {
+  if (!isThemeMode(value)) throw new Error('지원하지 않는 화면 모드예요.');
+  const database = await getDatabase();
+  await database.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', THEME_MODE_KEY, value);
 }
