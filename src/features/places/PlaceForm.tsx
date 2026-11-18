@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
@@ -19,11 +19,23 @@ export function PlaceForm({ place, onApply, onCancel }: {
   const { fonts } = useTypography();
   const [name, setName] = useState(place?.name ?? '');
   const [address, setAddress] = useState(place?.address ?? '');
-  return <Modal visible animationType="slide" onRequestClose={onCancel}>
+  function cancel() {
+    if (name === (place?.name ?? '') && address === (place?.address ?? '')) { onCancel(); return; }
+    // 네이티브 모달 위에 표시해야 하므로 플랫폼 확인창을 사용한다.
+    if (Platform.OS === 'web') {
+      if (window.confirm('장소 입력을 취소할까요? 입력한 장소는 저장되지 않아요.')) onCancel();
+      return;
+    }
+    Alert.alert('장소 입력을 취소할까요?', '입력한 장소는 저장되지 않아요.', [
+      { text: '계속 쓰기', style: 'cancel' },
+      { text: '버리고 돌아가기', style: 'destructive', onPress: onCancel },
+    ]);
+  }
+  return <Modal visible animationType="slide" onRequestClose={cancel}>
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          <Pressable accessibilityRole="button" onPress={onCancel} style={styles.cancel}><AppText style={styles.secondary}>취소</AppText></Pressable>
+          <Pressable accessibilityRole="button" onPress={cancel} style={styles.cancel}><AppText style={styles.secondary}>취소</AppText></Pressable>
           <AppText variant="title" style={styles.title}>어디에서의 순간인가요.</AppText>
           <AppText style={styles.description}>장소 이름이나 주소 중 하나만 적어도 괜찮아요.</AppText>
           <AppText style={styles.label}>장소 이름 · 선택</AppText>
@@ -57,7 +69,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   label: { color: theme.colors.attachment, fontSize: 12, marginTop: 20, marginBottom: 10 },
   input: { color: theme.colors.ink, borderBottomWidth: 1, borderColor: theme.colors.border, minHeight: 48, fontSize: 16, paddingVertical: 12 },
   address: { minHeight: 100 },
-  count: { color: theme.colors.muted, fontSize: 10, textAlign: 'right', marginTop: 8, marginBottom: 12 },
+  count: { color: theme.colors.muted, fontSize: 12, textAlign: 'right', marginTop: 8, marginBottom: 12 },
   footer: { padding: theme.spacing.lg, width: '100%', maxWidth: 600, alignSelf: 'center' },
   apply: { backgroundColor: theme.colors.olive, borderRadius: theme.radius.button, minHeight: 49, padding: 16, alignItems: 'center' },
   applyText: { color: theme.colors.onOlive, fontSize: 13 },

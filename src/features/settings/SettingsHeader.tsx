@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 
 export function SettingsHeader({ title }: { title: string }) {
+  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   return <View style={styles.row}>
     <Pressable accessibilityRole="button" accessibilityLabel="뒤로가기" style={styles.back} onPress={() => {

@@ -58,7 +58,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                 const primary = dialog.actions.length === 1 || action.style === 'cancel';
                 return <Pressable key={index} accessibilityRole="button" onPress={() => close(action)}
                   style={({ pressed }) => [styles.button, primary ? styles.primary : styles.secondary, pressed && styles.pressed]}>
-                  <AppText style={[styles.label, primary ? styles.primaryLabel : styles.secondaryLabel]}>{action.text}</AppText>
+                  <AppText style={[styles.label, primary ? styles.primaryLabel : styles.secondaryLabel, action.style === 'destructive' && styles.destructiveLabel]}>{action.text}</AppText>
                 </Pressable>;
               })}
             </View>
@@ -88,5 +88,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   label: { fontSize: 14, textAlign: 'center' },
   primaryLabel: { color: theme.colors.onOlive },
   secondaryLabel: { color: theme.colors.action },
+  destructiveLabel: { color: theme.colors.danger },
   pressed: { opacity: 0.75 },
 });

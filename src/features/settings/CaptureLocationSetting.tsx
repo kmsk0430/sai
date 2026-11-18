@@ -37,7 +37,7 @@ export function CaptureLocationSetting() {
 
   return <View style={styles.section}>
     <View style={styles.row}>
-      <AppText style={styles.label}>촬영 위치 함께 남기기</AppText>
+      <AppText variant="title" style={styles.label}>촬영 위치 함께 남기기</AppText>
       <Switch accessibilityLabel="촬영 위치 함께 남기기" disabled={loading || saving} value={enabled} onValueChange={(value) => void change(value)}
         trackColor={{ false: theme.colors.border, true: theme.colors.switchTrackOn }} thumbColor={enabled ? theme.colors.olive : theme.colors.switchThumbOff}
         ios_backgroundColor={theme.colors.border} />
@@ -51,7 +51,7 @@ export function CaptureLocationSetting() {
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   section: { borderBottomWidth: 1, borderColor: theme.colors.border, paddingVertical: theme.spacing.lg, gap: theme.spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md },
-  label: { flex: 1, color: theme.colors.olive, fontSize: 16 },
+  label: { flex: 1, color: theme.colors.ink, fontSize: 25 },
   description: { color: theme.colors.muted, lineHeight: 23 },
   notice: { color: theme.colors.error, lineHeight: 23 },
 });

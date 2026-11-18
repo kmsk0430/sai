@@ -4,8 +4,8 @@ import { placeLabel } from '@/features/places/place';
 import { useEffect, useRef, useState } from 'react';
 import { Camera } from 'expo-camera';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { ActivityIndicator, KeyboardAvoidingView, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { router, Stack, usePreventRemove } from 'expo-router';
+import { ActivityIndicator, Linking, KeyboardAvoidingView, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useRouter, Stack, usePreventRemove } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
@@ -27,6 +27,7 @@ import type { MomentRecord } from '@/features/records/types';
 
 export function RecordEditor({ record }: { record?: MomentRecord }) {
   const showDialog = useDialog();
+  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const { theme, colorScheme } = useTheme();
   const { fonts } = useTypography();
@@ -115,7 +116,11 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
       let permission = await Camera.getCameraPermissionsAsync();
       if (!permission.granted && permission.canAskAgain) permission = await Camera.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        setError('촬영하려면 카메라 권한이 필요해요. 휴대폰의 앱 설정에서 허용하거나 갤러리에서 사진을 추가해주세요.');
+        setError('촬영하려면 카메라 권한이 필요해요. 갤러리에서 사진을 추가할 수도 있어요.');
+        if (!permission.canAskAgain) showDialog('카메라 권한을 허용해주세요', '휴대폰의 앱 설정에서 카메라 권한을 켠 뒤 다시 촬영해주세요.', [
+          { text: '취소', style: 'cancel' },
+          { text: '앱 설정 열기', onPress: () => { void Linking.openSettings().catch(() => setError('앱 설정을 열지 못했어요. 휴대폰 설정에서 사이의 카메라 권한을 변경해주세요.')); } },
+        ]);
         return;
       }
       const enabled = await loadCaptureLocation() ?? false;
@@ -199,8 +204,8 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
                 // 날짜 선택은 시간을, 시간 선택은 날짜를 그대로 보존한다.
                 const next = new Date(displayedAt);
                 if (datePickerMode === 'date') next.setFullYear(selected.getFullYear(), selected.getMonth(), selected.getDate());
-                else next.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
-                setManualAt(next.toISOString());
+                else next.setHours(selected.getHours(), selected.getMinutes());
+                if (next.getTime() !== displayDate.getTime()) setManualAt(next.toISOString());
                 setError('');
                 if (Platform.OS === 'android') setDatePickerMode(null);
               }} />
@@ -249,7 +254,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   flex: { flex: 1 },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: theme.spacing.md },
-  date: { color: theme.colors.dateLabel, fontSize: 10, letterSpacing: 2, marginTop: 34 },
+  date: { color: theme.colors.dateLabel, fontSize: 12, letterSpacing: 2, marginTop: 34 },
   title: { color: theme.colors.ink, fontSize: 25, fontWeight: '400', letterSpacing: -1, marginTop: 16, marginBottom: 26 },
   dateControls: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, marginTop: 7, marginBottom: 4 },
   dateButton: { minHeight: 44, justifyContent: 'center' },
@@ -263,7 +268,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   attach: { borderWidth: 1, borderColor: theme.colors.attachmentBorder, borderRadius: theme.radius.pill, paddingVertical: 9, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },
   attachLabel: { color: theme.colors.attachment, fontSize: 11 },
   footer: { flexShrink: 0, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.md, backgroundColor: theme.colors.paper },
-  hint: { color: theme.colors.hint, fontSize: 10, textAlign: 'center' },
+  hint: { color: theme.colors.hint, fontSize: 12, textAlign: 'center' },
   error: { color: theme.colors.error, fontSize: 11, lineHeight: 20, textAlign: 'center', marginTop: 14 },
   save: { backgroundColor: theme.colors.olive, padding: 16, borderRadius: theme.radius.button, minHeight: 49, marginTop: theme.spacing.sm, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.5 },

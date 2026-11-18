@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
@@ -8,11 +8,12 @@ import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { RecordCard } from '@/features/records/components/RecordCard';
 import { RecordNavigation } from '@/features/records/components/RecordNavigation';
 import { listRecords } from '@/features/records/repository';
-import { localDateKey } from '@/features/records/format';
+import { formatRecordDate, localDateKey } from '@/features/records/format';
 import { useRecordQuery } from '@/features/records/hooks/useRecordQuery';
 import { RecordFeedback } from '@/features/records/components/RecordFeedback';
 
 export default function HomeScreen() {
+  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const [limit, setLimit] = useState(50);
   const query = useCallback(() => listRecords(limit), [limit]);
@@ -26,7 +27,7 @@ export default function HomeScreen() {
           <AppText variant="brand" style={styles.brand}>사이<AppText style={styles.dot}>.</AppText></AppText>
           <View style={styles.headerRight}>
             <AppText variant="caption" style={styles.private}>나만 보는 기록 ◦</AppText>
-            <Pressable accessibilityRole="button" accessibilityLabel="설정" onPress={() => router.push('/settings')} style={styles.settings}>
+            <Pressable accessibilityRole="button" accessibilityLabel="설정" onPress={() => router.navigate('/settings')} style={styles.settings}>
               <AppText variant="symbol" style={styles.settingsIcon}>⚙</AppText>
             </Pressable>
           </View>
@@ -58,7 +59,7 @@ export default function HomeScreen() {
                   <AppText variant="title" style={styles.heading}>{date.getMonth() + 1}월의 조각들</AppText>
                 </View>}
                 {showDate && <View style={styles.dateRow}>
-                  <AppText style={styles.date}>{String(date.getMonth() + 1).padStart(2, '0')}.{String(date.getDate()).padStart(2, '0')} {date.toLocaleDateString('ko-KR', { weekday: 'long' })}</AppText>
+                  <AppText style={styles.date}>{formatRecordDate(item.occurredAt)}</AppText>
                   <View style={styles.rule} />
                 </View>}
                 <RecordCard record={item} />
@@ -90,7 +91,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   empty: { padding: theme.spacing.lg, gap: 12, marginTop: 48 },
   emptyTitle: { color: theme.colors.ink, fontSize: 17 },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: theme.spacing.lg, marginBottom: 13 },
-  date: { color: theme.colors.date, fontSize: 10, letterSpacing: 1 },
+  date: { color: theme.colors.date, fontSize: 12, letterSpacing: 1 },
   rule: { height: 1, backgroundColor: theme.colors.border, flex: 1 },
   more: { padding: theme.spacing.md, alignItems: 'center' },
 });

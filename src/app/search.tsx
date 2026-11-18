@@ -55,9 +55,9 @@ export default function SearchScreen() {
       </View>
       {failed ? <RecordFeedback message="순간을 찾지 못했어요. 다시 시도해주세요." onRetry={retry} /> : loading || pending ? <RecordFeedback loading /> : <FlatList
         data={records} keyExtractor={(item) => item.id} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.list}
-        ListHeaderComponent={<AppText style={styles.result}>{keyword ? `‘${keyword}’ 검색 결과` : favoritesOnly ? '아껴 둔 순간들' : '최근 남긴 순간들'}</AppText>}
+        ListHeaderComponent={<AppText style={styles.result}>{keyword ? `‘${keyword}’ 검색 결과` : favoritesOnly ? '아끼는 순간들' : '최근 남긴 순간들'}</AppText>}
         ListEmptyComponent={<View style={styles.empty}>
-          <AppText variant="body" style={styles.emptyTitle}>{keyword ? '찾는 순간이 아직 없어요.' : favoritesOnly ? '아껴 둔 순간이 아직 없어요.' : '아직 남긴 순간이 없어요.'}</AppText>
+          <AppText variant="body" style={styles.emptyTitle}>{keyword ? '찾는 순간이 아직 없어요.' : favoritesOnly ? '아끼는 순간이 아직 없어요.' : '아직 남긴 순간이 없어요.'}</AppText>
           <AppText style={styles.description}>{keyword ? '다른 말이나 장소로 찾아보세요.' : favoritesOnly ? '기록 상세에서 ☆ 아끼는 순간을 눌러보세요.' : '아래 + 버튼으로 첫 순간을 남겨보세요.'}</AppText>
         </View>}
         renderItem={({ item }) => <RecordCard record={item} showDate />}

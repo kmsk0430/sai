@@ -45,7 +45,7 @@ export const textStyles = {
   body: { fontSize: 17, lineHeight: 31 },
   caption: { fontSize: 11, lineHeight: 20 },
   label: { fontSize: 13, lineHeight: 22 },
-  date: { fontSize: 10, lineHeight: 20 },
+  date: { fontSize: 12, lineHeight: 20 },
   number: { fontSize: 52, lineHeight: 66 },
   symbol: { fontSize: 20, lineHeight: 24 },
 } as const;

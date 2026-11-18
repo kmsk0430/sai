@@ -17,6 +17,7 @@ const sourceRoot = path.resolve(__dirname, '../src');
 let freeSpace = 10_000_000_000;
 let selection;
 let failInsert = false;
+let failAfterCommit = false;
 let failCopy = false;
 let failOnboardingWrite = false;
 let permission = { granted: false, canAskAgain: true };
@@ -93,6 +94,7 @@ const database = {
     sqlite.exec('BEGIN');
     try { await operation(database); sqlite.exec('COMMIT'); }
     catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+    if (failAfterCommit) throw new Error('injected connection close failure after commit');
   },
 };
 const modules = new Map();
@@ -130,6 +132,7 @@ const at = '2020-01-02T04:14:00.000Z';
 function reset() {
   sqlite.exec("DELETE FROM records; DELETE FROM sqlite_sequence; DELETE FROM settings; INSERT INTO settings VALUES ('typography-preset', 'pretendard')");
   for (const dir of [Paths.cache, Paths.document]) { fs.rmSync(dir.path, { recursive: true, force: true }); dir.create(); }
+  failAfterCommit = false;
   selection = undefined; freeSpace = 10_000_000_000; failInsert = false; failCopy = false;
   failOnboardingWrite = false; permissionRequests = 0; failPermission = false;
   failThemeWrite = false; failFavoriteWrite = false;
@@ -401,7 +404,9 @@ test('라이트·다크 공통 토큰과 핵심 글자·버튼의 명암 대비'
   }
   assert.deepEqual(Object.keys(lightTheme.colors).sort(), Object.keys(darkTheme.colors).sort());
   for (const theme of [lightTheme, darkTheme]) {
-    assert.ok(contrast(theme.colors.ink, theme.colors.paper) >= 4.5);
+    for (const role of ['ink', 'muted', 'date', 'subtle', 'navMuted', 'back', 'dateLabel', 'metadata', 'attachment', 'hint', 'dateDetail', 'action', 'danger']) {
+      assert.ok(contrast(theme.colors[role], theme.colors.paper) >= 4.5, `${role} on paper`);
+    }
     assert.ok(contrast(theme.colors.onOlive, theme.colors.olive) >= 4.5);
   }
   for (const role of ['muted', 'hint', 'error', 'action']) {
@@ -516,6 +521,60 @@ test('DB v4→v5는 기록·사진·설정·ID 순번을 보존하고 신규 DB�
     assert.throws(() => db.exec('UPDATE records SET is_favorite = 2'));
     db.close();
   }
+});
+
+
+test('사진 속 ZIP 시그니처와 조각 경계의 시그니처를 데이터로 보존', async () => {
+  await seed();
+  const bytes = Buffer.alloc(600_000, 0x42);
+  // 기존 스트림 파서가 무압축 파일의 끝으로 오인하던 데이터 디스크립터.
+  for (const offset of [262_142, 300_000, 524_286]) {
+    Buffer.from([0x50, 0x4b, 0x07, 0x08, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).copy(bytes, offset);
+  }
+  Buffer.from([0x50, 0x4b, 0x03, 0x04]).copy(bytes, 400_000);
+  fs.writeFileSync(path.join(Paths.document.path, 'photos', 'original.png'), bytes);
+  const archive = await backup.createBackup(noop);
+  select(archive);
+  const prepared = await backup.prepareBackup(noop);
+  assert.deepEqual(fs.readFileSync(new File(prepared.directory, 'original.png').path), bytes);
+  await backup.restoreBackup(prepared, noop);
+  const record = await records.getRecord('7');
+  assert.deepEqual(fs.readFileSync(new File(Paths.document, 'photos', record.photos[0].relativePath).path), bytes);
+});
+
+test('중앙 디렉터리의 크기·오프셋·CRC·로컬 헤더 불일치 거부', async () => {
+  const archive = await seed();
+  const original = fs.readFileSync(archive.path);
+  const central = original.readUInt32LE(original.length - 6);
+  for (const mutate of [
+    (bytes) => bytes.writeUInt32LE(bytes.readUInt32LE(central + 24) - 1, central + 24),
+    (bytes) => bytes.writeUInt32LE(1, central + 42),
+    (bytes) => bytes.writeUInt32LE(0, central + 16),
+    (bytes) => bytes.writeUInt16LE(8, 8),
+    (bytes) => { bytes[30] ^= 1; },
+    (bytes) => { bytes[50] ^= 1; },
+  ]) {
+    const bytes = Buffer.from(original);
+    mutate(bytes);
+    const broken = new File(Paths.cache, 'broken-central.zip');
+    fs.writeFileSync(broken.path, bytes);
+    select(broken);
+    await assert.rejects(backup.prepareBackup(noop));
+    assert.equal((await records.getRecord('7')).photos[0].relativePath, 'original.png');
+    assert.deepEqual(fs.readFileSync(path.join(Paths.document.path, 'photos', 'original.png')), image);
+  }
+});
+
+test('DB 커밋 후 연결 종료 오류에도 DB가 참조하는 복원 사진 보존', async () => {
+  const archive = await seed();
+  select(archive);
+  const prepared = await backup.prepareBackup(noop);
+  failAfterCommit = true;
+  await assert.rejects(backup.restoreBackup(prepared, noop), /connection close failure/);
+  failAfterCommit = false;
+  const record = await records.getRecord('7');
+  assert.notEqual(record.photos[0].relativePath, 'original.png');
+  assert.deepEqual(fs.readFileSync(new File(Paths.document, 'photos', record.photos[0].relativePath).path), image);
 });
 
 after(() => { sqlite.close(); fs.rmSync(root, { recursive: true, force: true }); });

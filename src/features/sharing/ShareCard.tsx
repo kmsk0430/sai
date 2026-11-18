@@ -32,12 +32,12 @@ export function ShareCard({ content, cardRef, onReady, onImageError }: {
 
 const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 360, alignSelf: 'center', backgroundColor: theme.colors.paper, padding: 24, minHeight: 330 },
-  date: { fontSize: 10, letterSpacing: 1, color: theme.colors.date, marginBottom: 22 },
+  date: { fontSize: 12, letterSpacing: 1, color: theme.colors.date, marginBottom: 22 },
   photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 3, marginBottom: 22 },
   memo: { color: theme.colors.ink, fontSize: 16, lineHeight: 29, marginBottom: 20 },
   textOnly: { fontSize: 20, lineHeight: 36, marginVertical: 22 },
   place: { fontSize: 11, lineHeight: 21, color: theme.colors.action, marginBottom: 6 },
-  address: { fontSize: 10, lineHeight: 19, color: theme.colors.muted, marginBottom: 12 },
+  address: { fontSize: 12, lineHeight: 19, color: theme.colors.muted, marginBottom: 12 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 24 },
   rule: { flex: 1, height: 1, backgroundColor: theme.colors.border },
   brand: { color: theme.colors.olive, fontSize: 22 },

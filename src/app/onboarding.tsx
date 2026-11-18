@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
@@ -15,6 +15,15 @@ export default function OnboardingScreen() {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (step !== 'location') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!busyRef.current) { setError(''); setStep('intro'); }
+      return true;
+    });
+    return () => subscription.remove();
+  }, [step]);
 
   async function complete(enableLocation: boolean) {
     if (busyRef.current) return;
