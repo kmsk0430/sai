@@ -45,19 +45,20 @@
         }
       ],
       "expo-sharing",
+      "expo-notifications",
       ["expo-camera", {
         "cameraPermission": "사진을 촬영해 기록으로 남기기 위해 카메라 접근이 필요해요.",
         "microphonePermission": false,
         "recordAudioAndroid": false
       }],
       ["expo-location", {
-        "locationWhenInUsePermission": "촬영 위치 함께 남기기를 켜면 촬영 당시 위치를 기록해요. 사진 좌표를 주소로 바꿀 때도 사용해요.",
+        "locationWhenInUsePermission": "촬영 위치 함께 남기기를 켜면 촬영 당시 위치를 기록해요. 사진 좌표를 주소로 바꾸거나 장소 회고 알림을 켤 때도 사용해요.",
         "locationAlwaysPermission": false,
-        "locationAlwaysAndWhenInUsePermission": false,
+        "locationAlwaysAndWhenInUsePermission": "장소 회고 알림을 켜면 앱을 사용하지 않을 때도 예전에 기록을 남긴 장소 근처에 들어왔는지 확인해요.",
         "motionUsagePermission": false,
-        "isAndroidBackgroundLocationEnabled": false,
+        "isAndroidBackgroundLocationEnabled": true,
         "isAndroidForegroundServiceEnabled": false,
-        "isIosBackgroundLocationEnabled": false
+        "isIosBackgroundLocationEnabled": true
       }]
     ]
   }

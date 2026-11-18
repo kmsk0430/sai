@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
+import { useRouter, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 import type { File } from 'expo-file-system';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
@@ -13,10 +14,12 @@ import { RecordFeedback } from '@/features/records/components/RecordFeedback';
 import { getRecord } from '@/features/records/repository';
 import { useRecordQuery } from '@/features/records/hooks/useRecordQuery';
 import { buildShareCard, hasCardContent, type CardOptions } from '@/features/sharing/card';
+import { buildPlaceShareText } from '@/features/sharing/placeText';
 import { ShareCard, type CardSize } from '@/features/sharing/ShareCard';
 import { cleanupShareCards, keepShareCard, removeShareCard } from '@/features/sharing/files';
 
 export default function ShareScreen() {
+  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const { theme } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,24 +31,29 @@ export default function ShareScreen() {
   const [imageFailed, setImageFailed] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState('');
+  const [placeActionPending, setPlaceActionPending] = useState(false);
+  const [placeFeedback, setPlaceFeedback] = useState<{ message: string; error?: boolean }>();
   const sharingRef = useRef(false);
   const cardSizeRef = useRef<CardSize | null>(null);
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const content = record ? buildShareCard(record, options) : null;
+  const placeText = content ? buildPlaceShareText(content) : null;
+  const busy = sharing || placeActionPending;
   const previewKey = JSON.stringify([record, options, attempt]);
   const onReady = useCallback((ready: boolean, size: CardSize | null) => {
     cardSizeRef.current = size;
     setReadyKey(ready ? previewKey : '');
   }, [previewKey]);
   const onImageError = useCallback(() => setImageFailed(true), []);
-  usePreventRemove(sharing);
-  const canShare = !loading && !failed && !!content && hasCardContent(content) && readyKey === previewKey && !imageFailed && !sharing;
+  usePreventRemove(busy);
+  const canShare = !loading && !failed && !!content && hasCardContent(content) && readyKey === previewKey && !imageFailed && !busy;
 
   function toggle(key: keyof CardOptions, value: boolean) {
     if (sharingRef.current) return;
     setOptions((current) => ({ ...current, [key]: value }));
     setImageFailed(false);
     setError('');
+    setPlaceFeedback(undefined);
   }
 
   async function share() {
@@ -75,13 +83,35 @@ export default function ShareScreen() {
     }
   }
 
+  async function sharePlace(action: 'copy' | 'share') {
+    if (sharingRef.current || !placeText?.message) return;
+    sharingRef.current = true;
+    setPlaceActionPending(true);
+    setPlaceFeedback(undefined);
+    try {
+      if (action === 'copy') {
+        const copied = await Clipboard.setStringAsync(placeText.message);
+        setPlaceFeedback(copied
+          ? { message: '장소 정보를 복사했어요.' }
+          : { message: '장소 정보를 복사하지 못했어요.', error: true });
+      } else {
+        await Share.share({ message: placeText.message }, { dialogTitle: '장소 정보 공유하기' });
+      }
+    } catch {
+      setPlaceFeedback({ message: action === 'copy' ? '장소 정보를 복사하지 못했어요.' : '공유창을 열지 못했어요.', error: true });
+    } finally {
+      sharingRef.current = false;
+      setPlaceActionPending(false);
+    }
+  }
+
   return <SafeAreaView style={styles.screen}>
-    <Stack.Screen options={{ headerShown: false, gestureEnabled: !sharing }} />
+    <Stack.Screen options={{ headerShown: false, gestureEnabled: !busy }} />
     <ScrollView contentContainerStyle={styles.content}>
-      <Pressable accessibilityRole="button" disabled={sharing} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={styles.back}><AppText style={styles.secondary}>‹ 돌아가기</AppText></Pressable>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={styles.back}><AppText style={styles.secondary}>‹ 돌아가기</AppText></Pressable>
       <AppText variant="title" style={styles.title}>이 순간을 나누어요.</AppText>
       {loading ? <RecordFeedback loading /> : failed ? <RecordFeedback message="기록을 불러오지 못했어요." onRetry={retry} /> : !record || !content ? <RecordFeedback message="기록을 찾을 수 없어요." /> : <>
-        <AppText style={styles.description}>카드에 담을 내용만 선택해주세요. 원본 기록은 그대로예요.</AppText>
+        <AppText style={styles.description}>공개할 내용을 선택해주세요. 장소 텍스트에도 같은 장소 선택이 적용돼요.</AppText>
         <View style={styles.preview}><ShareCard key={previewKey} content={content} cardRef={cardRef} onReady={onReady} onImageError={onImageError} /></View>
         <AppText style={styles.description}>사진은 대표 사진 1장, 글은 최대 300자·10줄까지 담겨요. 긴 장소·주소도 카드에서 일부 생략될 수 있어요.</AppText>
         {([
@@ -89,10 +119,27 @@ export default function ShareScreen() {
           ['place', '장소 이름 포함', !!record.place?.name], ['address', '주소 포함', !!record.place?.address],
         ] as const).map(([key, label, available]) => <View key={key} style={styles.option}>
           <AppText style={styles.optionLabel}>{label}{!available ? ' · 없음' : ''}</AppText>
-          <Switch accessibilityLabel={label} disabled={!available || sharing} value={available && options[key]} onValueChange={(value) => toggle(key, value)}
+          <Switch accessibilityLabel={label} disabled={!available || busy} value={available && options[key]} onValueChange={(value) => toggle(key, value)}
             thumbColor={available && options[key] ? theme.colors.olive : theme.colors.switchThumbOff}
             trackColor={{ false: theme.colors.border, true: theme.colors.switchTrackOn }} ios_backgroundColor={theme.colors.border} />
         </View>)}
+        {!!(record.place?.name || record.place?.address) && <View style={styles.placeActions}>
+          <AppText variant="title" style={styles.placeTitle}>장소 텍스트</AppText>
+          {!!placeText?.mapLink && <AppText style={styles.placeHint}>공개한 주소의 Google Maps 검색 링크가 포함돼요.</AppText>}
+          {!placeText?.message && <AppText style={styles.placeHint}>장소 이름이나 주소를 선택해주세요.</AppText>}
+          <View style={styles.placeButtons}>
+            <Pressable accessibilityRole="button" disabled={busy || !placeText?.message} onPress={() => void sharePlace('copy')}
+              style={[styles.placeButton, (busy || !placeText?.message) && styles.disabled]}>
+              <AppText style={styles.placeHint}>장소 복사</AppText>
+            </Pressable>
+            {Platform.OS !== 'web' && <Pressable accessibilityRole="button" disabled={busy || !placeText?.message} onPress={() => void sharePlace('share')}
+              style={[styles.placeButton, (busy || !placeText?.message) && styles.disabled]}>
+              <AppText style={styles.placeHint}>텍스트로 공유</AppText>
+            </Pressable>}
+          </View>
+          {placeFeedback && <AppText accessibilityLiveRegion="polite" accessibilityRole={placeFeedback.error ? 'alert' : undefined}
+            style={placeFeedback.error ? styles.error : styles.placeHint}>{placeFeedback.message}</AppText>}
+        </View>}
         {!hasCardContent(content) && <AppText style={styles.description}>공유할 내용을 하나 이상 선택해주세요.</AppText>}
         {imageFailed && <View><AppText accessibilityRole="alert" style={styles.error}>사진을 불러오지 못했어요. 다시 불러오거나 사진을 제외해주세요.</AppText><Pressable accessibilityRole="button" onPress={() => { setImageFailed(false); setAttempt((value) => value + 1); }} style={styles.back}><AppText style={styles.secondary}>사진 다시 불러오기</AppText></Pressable></View>}
       </>}
@@ -116,6 +163,11 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   preview: { borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.selection, padding: 8, borderRadius: 4, marginBottom: 16 },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 48 },
   optionLabel: { flex: 1, color: theme.colors.ink, fontSize: 13 },
+  placeActions: { borderTopWidth: 1, borderColor: theme.colors.border, marginTop: theme.spacing.md, paddingTop: theme.spacing.md, gap: theme.spacing.sm },
+  placeTitle: { color: theme.colors.ink, fontSize: 18 },
+  placeHint: { color: theme.colors.muted, fontSize: 13, lineHeight: 20 },
+  placeButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  placeButton: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.button, padding: theme.spacing.sm },
   footer: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: theme.spacing.lg },
   error: { fontSize: 12, color: theme.colors.error, lineHeight: 22, marginBottom: 12 },
   share: { backgroundColor: theme.colors.olive, borderRadius: theme.radius.button, padding: 16, minHeight: 49, alignItems: 'center' },

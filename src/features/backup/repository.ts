@@ -105,6 +105,16 @@ export async function prepareBackup(progress: BackupProgress): Promise<PreparedB
   const result = await getDocumentAsync({ type: '*/*', multiple: false, copyToCacheDirectory: true });
   if (result.canceled) return null;
   const source = new File(result.assets[0].uri);
+  try { return await inspectBackupFile(source, progress); }
+  finally {
+    // DocumentPicker가 만든 복사본만 지운다. 사용자가 고른 원본은 그대로 둔다.
+    if (source.uri.startsWith(Paths.cache.uri)) {
+      try { if (source.exists) source.delete(); } catch { /* OS 캐시 정리에 맡긴다. */ }
+    }
+  }
+}
+
+export async function inspectBackupFile(source: File, progress: BackupProgress): Promise<PreparedBackup> {
   let directory: Directory | undefined;
   try {
     requireSpace(source.size * 2);
@@ -121,11 +131,6 @@ export async function prepareBackup(progress: BackupProgress): Promise<PreparedB
   } catch (error) {
     if (directory) discardBackup(directory);
     throw error;
-  } finally {
-    // DocumentPicker가 만든 복사본만 지운다. 사용자가 고른 원본은 그대로 둔다.
-    if (source.uri.startsWith(Paths.cache.uri)) {
-      try { if (source.exists) source.delete(); } catch { /* OS 캐시 정리에 맡긴다. */ }
-    }
   }
 }
 
@@ -170,8 +175,19 @@ export function restoreBackup(prepared: PreparedBackup, progress: BackupProgress
       committed = true;
       try { cleanupPhotoFiles(new Set(replacements.values())); } catch { /* 커밋 후 정리 실패를 복원 실패로 알리지 않는다. 다음 실행에서 정리한다. */ }
     } finally {
-      if (!committed) for (const file of created) {
-        try { if (file.exists) file.delete(); } catch { /* 다음 앱 실행 시 고아 파일을 정리한다. */ }
+      if (!committed) {
+        // COMMIT 후 연결 종료가 실패해도 DB가 참조하는 복원 사진은 지우지 않는다.
+        // DB를 확인할 수 없으면 보존하고 다음 실행의 고아 파일 정리에 맡긴다.
+        try {
+          const database = await getDatabase();
+          const rows = await database.getAllAsync<{ photos: string }>('SELECT photos_json AS photos FROM records');
+          const referenced = new Set(rows.flatMap((row) => (JSON.parse(row.photos) as { relativePath: string }[]).map((photo) => photo.relativePath)));
+          for (const file of created) {
+            if (!referenced.has(file.name)) {
+              try { if (file.exists) file.delete(); } catch { /* 다음 앱 실행 시 고아 파일을 정리한다. */ }
+            }
+          }
+        } catch { /* 커밋 여부를 확인할 수 없으면 사진을 보존한다. */ }
       }
     }
   });

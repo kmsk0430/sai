@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { TypographyProvider } from '@/features/settings/TypographyProvider';
 import { AppThemeProvider, useTheme } from '@/features/appearance/ThemeProvider';
 import { OnboardingProvider, useOnboarding } from '@/features/onboarding/OnboardingProvider';
+import { PlaceMemoryEvents } from '@/features/memories/PlaceMemoryEvents';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -31,6 +32,7 @@ function AppNavigator() {
   const { completed } = useOnboarding();
   return <NavigationThemeProvider value={navigationTheme}>
     <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+    {completed && <PlaceMemoryEvents />}
     <Stack screenOptions={{ headerShown: false, headerStyle: { backgroundColor: theme.colors.paper }, headerTintColor: theme.colors.ink, headerShadowVisible: false, contentStyle: { backgroundColor: theme.colors.paper } }}>
     <Stack.Protected guard={!completed}>
       <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />

@@ -1,7 +1,7 @@
 import { useDialog } from '@/components/DialogProvider';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, usePreventRemove } from 'expo-router';
+import { useRouter, usePreventRemove } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Sharing from 'expo-sharing';
 import { AppText } from '@/components/AppText';
@@ -9,10 +9,13 @@ import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { useTheme } from '@/features/appearance/ThemeProvider';
 import { SettingsHeader } from '@/features/settings/SettingsHeader';
-import { createBackup, discardBackup, prepareBackup, restoreBackup, type PreparedBackup } from '@/features/backup/repository';
+import { createBackup, discardBackup, inspectBackupFile, prepareBackup, restoreBackup, type PreparedBackup } from '@/features/backup/repository';
+
+import { connectDrive, disconnectDrive, downloadDriveBackup, driveBackupAvailable, listDriveBackups, removeCachedDriveFile, uploadDriveBackup, type DriveBackup } from '@/features/backup/drive';
 
 export default function BackupScreen() {
   const showDialog = useDialog();
+  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const { theme } = useTheme();
   const [busy, setBusy] = useState(false);
@@ -20,6 +23,8 @@ export default function BackupScreen() {
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [driveEmail, setDriveEmail] = useState('');
+  const [driveBackups, setDriveBackups] = useState<DriveBackup[] | null>(null);
   const [prepared, setPrepared] = useState<PreparedBackup | null>(null);
   const preparedRef = useRef<PreparedBackup | null>(null);
 
@@ -70,6 +75,71 @@ export default function BackupScreen() {
     });
   }
 
+  async function changeDriveConnection() {
+    await run(async () => {
+      setProgress('Google 계정을 확인하고 있어요.');
+      if (driveEmail) {
+        await disconnectDrive();
+        setDriveEmail('');
+        setDriveBackups(null);
+        return;
+      }
+      const account = await connectDrive();
+      if (account) setDriveEmail(account.email);
+    });
+  }
+
+  async function withDrive(operation: (accessToken: string) => Promise<void>) {
+    await run(async () => {
+      setProgress('Google 계정을 확인하고 있어요.');
+      const account = await connectDrive();
+      if (!account || account.email !== driveEmail) {
+        setDriveEmail(account?.email ?? '');
+        setDriveBackups(null);
+        if (account) setMessage('변경된 Google 계정을 확인하고 다시 선택해주세요.');
+        return;
+      }
+      await operation(account.accessToken);
+    });
+  }
+
+  function saveToDrive() {
+    return withDrive(async (token) => {
+      const file = await createBackup(setProgress);
+      try {
+        setProgress('Google Drive에 백업을 저장하고 있어요.');
+        await uploadDriveBackup(file, token);
+        setDriveBackups(null);
+        setMessage('내 Google Drive에 백업을 저장했어요.');
+      } finally {
+        discardBackup(file.parentDirectory);
+      }
+    });
+  }
+
+  function openDriveBackups() {
+    return withDrive(async (token) => {
+      setProgress('Google Drive에서 백업을 찾고 있어요.');
+      setDriveBackups(null);
+      setDriveBackups(await listDriveBackups(token));
+    });
+  }
+
+  function selectDriveBackup(backup: DriveBackup) {
+    return withDrive(async (token) => {
+      setProgress('Google Drive에서 백업을 내려받고 있어요.');
+      const file = await downloadDriveBackup(backup, token);
+      try {
+        const result = await inspectBackupFile(file, setProgress);
+        preparedRef.current = result;
+        setPrepared(result);
+        setDriveBackups(null);
+      } finally {
+        removeCachedDriveFile(file);
+      }
+    });
+  }
+
   function confirmRestore() {
     if (!prepared || busyRef.current) return;
     showDialog('백업 내용으로 교체할까요?',
@@ -111,6 +181,31 @@ export default function BackupScreen() {
           <AppText style={styles.secondaryText}>백업 파일 선택하기</AppText>
         </Pressable>
       </View>
+      {driveBackupAvailable && <View style={styles.section}>
+        <AppText style={styles.label}>Google Drive</AppText>
+        {driveEmail ? <AppText variant="caption" style={styles.description}>{driveEmail}</AppText>
+          : <AppText variant="caption" style={styles.description}>Google 계정을 연결하면 내 Drive에 백업을 저장하거나 가져올 수 있어요.</AppText>}
+        {driveEmail && <>
+          <Pressable accessibilityRole="button" disabled={busy || !!prepared} onPress={() => void saveToDrive()}
+            style={[styles.primary, (busy || !!prepared) && styles.disabled]}>
+            <AppText style={styles.primaryText}>Drive에 백업</AppText>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={busy || !!prepared} onPress={() => void openDriveBackups()}
+            style={[styles.secondary, (busy || !!prepared) && styles.disabled]}>
+            <AppText style={styles.secondaryText}>Drive에서 복원</AppText>
+          </Pressable>
+        </>}
+        <Pressable accessibilityRole="button" disabled={busy || !!prepared} onPress={() => void changeDriveConnection()}
+          style={[styles.secondary, (busy || !!prepared) && styles.disabled]}>
+          <AppText style={styles.secondaryText}>{driveEmail ? 'Drive 연결 해제' : 'Google 계정 연결'}</AppText>
+        </Pressable>
+        {driveBackups?.length === 0 && <AppText variant="caption" style={styles.description}>이 계정에 사이에서 저장한 백업이 없어요.</AppText>}
+        {driveBackups?.map((backup) => <Pressable key={backup.id} accessibilityRole="button" disabled={busy || !!prepared}
+          onPress={() => void selectDriveBackup(backup)} style={[styles.secondary, (busy || !!prepared) && styles.disabled]}>
+          <AppText style={styles.secondaryText}>{backup.name}</AppText>
+          <AppText variant="caption">{new Date(backup.createdTime).toLocaleString('ko-KR')}</AppText>
+        </Pressable>)}
+      </View>}
       {prepared && <View style={styles.preview}>
         <AppText style={styles.label}>복원할 기록을 확인해주세요</AppText>
         <AppText style={styles.description}>백업 시각 · {new Date(prepared.manifest.exportedAt).toLocaleString('ko-KR')}{ '\n' }
@@ -130,7 +225,7 @@ export default function BackupScreen() {
       </View>}
       {!!error && <AppText accessibilityRole="alert" style={styles.warning}>{error}</AppText>}
       {!!message && <AppText accessibilityLiveRegion="polite" style={styles.description}>{message}</AppText>}
-      <AppText variant="caption" style={styles.footer}>백업은 자동으로 업로드되지 않아요. 파일에는 개인 글·사진·장소와 사진에 남은 메타데이터가 포함될 수 있어요. 암호화되지 않은 파일이므로 안전한 곳에 보관해주세요.</AppText>
+      <AppText variant="caption" style={styles.footer}>Drive에 백업하면 현재 기록과 사진을 연결한 Google 계정에 저장해요. 파일에는 개인 글·사진·장소와 사진에 남은 메타데이터가 포함될 수 있어요. 암호화되지 않은 파일이므로 안전한 곳에 보관해주세요.</AppText>
       <AppText variant="caption" style={styles.footer}>백업 한도: 기록 10,000개 · 사진 20,000장 · 사진당 100MB · 전체 ZIP 2GB. 복원할 때는 백업 크기의 약 2배에 해당하는 여유 공간이 필요해요.</AppText>
     </ScrollView>
   </SafeAreaView>;

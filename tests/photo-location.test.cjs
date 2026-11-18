@@ -192,3 +192,23 @@ test('공유 카드에 좌표·촬영 시각 전달하지 않음', () => {
   assert.deepEqual(card.photo, { id: 'first', relativePath: 'first.jpg' });
   assert.equal(JSON.stringify(card).includes('latitude'), false);
 });
+
+test('장소 텍스트는 공개한 항목만 담고 지도 링크는 공개 주소로 구성', () => {
+  const { buildPlaceShareText } = load('@/features/sharing/placeText');
+  const address = '서울시 종로구 #10 & 별관, 2층 🏠';
+  const record = {
+    memo: '비공개 메모', photos: [photo('private')], occurredAt: '2026-11-18T00:00:00Z',
+    place: { name: '카페', address, coordinates: { latitude: 37.5, longitude: 127 }, providerPlaceId: 'private-id' },
+  };
+  const text = (place, address) => buildPlaceShareText(buildShareCard(record, { photo: true, memo: true, place, address }));
+  assert.deepEqual(text(false, false), { message: '', mapLink: '' });
+  assert.deepEqual(text(true, false), { message: '카페', mapLink: '' });
+  const addressOnly = text(false, true);
+  const link = new URL(addressOnly.mapLink);
+  assert.equal(link.searchParams.get('query'), address);
+  assert.deepEqual([...link.searchParams.keys()], ['api', 'query']);
+  assert.equal(addressOnly.message, `${address}\n${addressOnly.mapLink}`);
+  assert.equal(text(true, true).message, `카페\n${addressOnly.message}`);
+  assert.equal(buildPlaceShareText({ place: '', address: '㋡'.repeat(250) }).mapLink, '');
+  assert.equal(new URL(buildPlaceShareText({ place: '', address: '\uD800' }).mapLink).searchParams.get('query'), '\uFFFD');
+});
