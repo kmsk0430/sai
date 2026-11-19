@@ -20,7 +20,6 @@ type ShowDialog = (title: string, message: string, actions?: DialogAction[], opt
 const DialogContext = createContext<ShowDialog | null>(null);
 
 export function DialogProvider({ children }: { children: ReactNode }) {
-  const styles = useThemedStyles(createStyles);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const current = useRef<Dialog | null>(null);
   const showDialog = useCallback<ShowDialog>((title, message, actions = [{ text: '확인' }], options) => {
@@ -47,26 +46,38 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   return <DialogContext.Provider value={showDialog}>
     {children}
     {dialog && <Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close()}>
-      <SafeAreaView style={styles.overlay}>
-        <View accessibilityViewIsModal style={styles.card}>
-          <ScrollView bounces={false} contentContainerStyle={styles.content}>
-            <AppText accessibilityRole="header" variant="title" style={styles.title}>{dialog.title}</AppText>
-            <AppText style={styles.message}>{dialog.message}</AppText>
-            <View style={styles.actions}>
-              {dialog.actions.map((action, index) => {
-                // 파괴적 동작보다 계속 쓰기·취소를 먼저 강조한다.
-                const primary = dialog.actions.length === 1 || action.style === 'cancel';
-                return <Pressable key={index} accessibilityRole="button" onPress={() => close(action)}
-                  style={({ pressed }) => [styles.button, primary ? styles.primary : styles.secondary, pressed && styles.pressed]}>
-                  <AppText style={[styles.label, primary ? styles.primaryLabel : styles.secondaryLabel, action.style === 'destructive' && styles.destructiveLabel]}>{action.text}</AppText>
-                </Pressable>;
-              })}
-            </View>
-          </ScrollView>
-        </View>
-      </SafeAreaView>
+      <DialogOverlay title={dialog.title} message={dialog.message} actions={dialog.actions} onSelect={close} />
     </Modal>}
   </DialogContext.Provider>;
+}
+
+export function DialogOverlay({ title, message, actions, onSelect, inline = false }: {
+  title: string;
+  message: string;
+  actions: DialogAction[];
+  onSelect: (action: DialogAction) => void;
+  inline?: boolean;
+}) {
+  const styles = useThemedStyles(createStyles);
+  return <SafeAreaView style={[styles.overlay, inline && StyleSheet.absoluteFill]}>
+    <View accessibilityViewIsModal style={styles.card}>
+      <ScrollView bounces={false} contentContainerStyle={styles.content}>
+        <AppText accessibilityRole="header" variant="title" style={styles.title}>{title}</AppText>
+        <AppText style={styles.message}>{message}</AppText>
+        <View style={styles.actions}>
+          {actions.map((action, index) => {
+            // 파괴적 동작이 있으면 계속 작성·취소를 강조하고, 없으면 진행하는 동작을 강조한다.
+            const destructive = actions.some((item) => item.style === 'destructive');
+            const primary = actions.length === 1 || (destructive ? action.style === 'cancel' : action.style !== 'cancel');
+            return <Pressable key={index} accessibilityRole="button" onPress={() => onSelect(action)}
+              style={({ pressed }) => [styles.button, primary ? styles.primary : styles.secondary, pressed && styles.pressed]}>
+              <AppText style={[styles.label, primary ? styles.primaryLabel : styles.secondaryLabel, action.style === 'destructive' && styles.destructiveLabel]}>{action.text}</AppText>
+            </Pressable>;
+          })}
+        </View>
+      </ScrollView>
+    </View>
+  </SafeAreaView>;
 }
 
 export function useDialog() {

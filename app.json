@@ -18,7 +18,12 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.sai.diary"
+      "package": "com.sai.diary",
+      "permissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.ACCESS_MEDIA_LOCATION"
+      ]
     },
     "web": {
       "output": "single",
@@ -26,6 +31,7 @@
     },
     "plugins": [
       "expo-router",
+      "@react-native-vector-icons/feather",
       [
         "expo-splash-screen",
         {
@@ -52,13 +58,13 @@
         "recordAudioAndroid": false
       }],
       ["expo-location", {
-        "locationWhenInUsePermission": "촬영 위치 함께 남기기를 켜면 촬영 당시 위치를 기록해요. 사진 좌표를 주소로 바꾸거나 장소 회고 알림을 켤 때도 사용해요.",
+        "locationWhenInUsePermission": "촬영 위치 함께 남기기를 켜면 촬영 당시 위치를 기록해요. 사진 좌표를 주소로 바꿀 때도 사용해요.",
         "locationAlwaysPermission": false,
-        "locationAlwaysAndWhenInUsePermission": "장소 회고 알림을 켜면 앱을 사용하지 않을 때도 예전에 기록을 남긴 장소 근처에 들어왔는지 확인해요.",
+        "locationAlwaysAndWhenInUsePermission": false,
         "motionUsagePermission": false,
-        "isAndroidBackgroundLocationEnabled": true,
+        "isAndroidBackgroundLocationEnabled": false,
         "isAndroidForegroundServiceEnabled": false,
-        "isIosBackgroundLocationEnabled": true
+        "isIosBackgroundLocationEnabled": false
       }]
     ]
   }

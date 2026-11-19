@@ -30,7 +30,7 @@ export function TypographyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     // 저장한 설정과 폰트를 함께 준비해 시작할 때 글꼴이 바뀌는 깜빡임을 막는다.
-    Promise.all([loadAsync(fontAssets), loadTypography()]).then(([, value]) => {
+    Promise.all([loadAsync({ ...fontAssets, Feather: require('@react-native-vector-icons/feather/fonts/Feather.ttf') }), loadTypography()]).then(([, value]) => {
       if (active) {
         setSelected(value);
         setReady(true);

@@ -1,3 +1,4 @@
+import { Feather } from '@react-native-vector-icons/feather';
 import { useDialog } from '@/components/DialogProvider';
 import { placeLabel } from '@/features/places/place';
 import { useCallback, useRef, useState } from 'react';
@@ -47,7 +48,8 @@ export default function RecordDetailScreen() {
     }
     setDeleting(false);
     disablePrevention();
-    router.dismissTo('/');
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   }
 
   async function toggleFavorite() {
@@ -92,20 +94,24 @@ export default function RecordDetailScreen() {
               </View>
             </View>
             {record.photos.map((photo, index) => <View key={photo.id} style={styles.photo}>
-              <RecordImage photo={photo} label={`${index + 1}번 기록 사진`} contain style={{ width: '100%', aspectRatio: photo.width && photo.height ? Math.max(0.5, Math.min(2, photo.width / photo.height)) : 4 / 3 }} />
+              <Pressable accessibilityRole="button" accessibilityLabel={`${index + 1}번 기록 사진 크게 보기`}
+                disabled={deleting} onPress={() => router.navigate({ pathname: '/records/[id]/photo', params: { id: record.id, photoId: photo.id } })}>
+                <RecordImage photo={photo} label={`${index + 1}번 기록 사진`} contain style={{ width: '100%', aspectRatio: photo.width && photo.height ? Math.max(0.5, Math.min(2, photo.width / photo.height)) : 4 / 3 }} />
+              </Pressable>
               {record.photos.length > 1 && <AppText variant="caption" style={styles.photoNumber}>{index + 1} / {record.photos.length}</AppText>}
             </View>)}
-            {record.place && <AppText style={styles.place}>⌖ {placeLabel(record.place)}</AppText>}
+            {record.place && <View style={styles.placeRow}><Feather name="map-pin" size={16} color={theme.colors.action} accessible={false} /><AppText style={styles.place}>{placeLabel(record.place)}</AppText></View>}
             {!!record.memo && <AppText variant="body" selectable style={[styles.memo, record.photos.length > 0 && styles.photoMemo]}>{record.memo}</AppText>}
             <View style={styles.end}>
               <AppText style={styles.small}>{formatTime(record.occurredAt)}</AppText>
               <AppText style={styles.small}>나에게 남긴 기록</AppText>
             </View>
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleting }} disabled={deleting} onPress={() => router.navigate({ pathname: '/records/[id]/share', params: { id: record.id } })} style={styles.action}><AppText style={styles.actionLabel}>↗ 이 순간 나누기</AppText></Pressable>
+              <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleting }} disabled={deleting} onPress={() => router.navigate({ pathname: '/records/[id]/share', params: { id: record.id } })} style={styles.action}><Feather name="share-2" size={14} color={theme.colors.action} accessible={false} /><AppText style={styles.actionLabel}>이 순간 나누기</AppText></Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="아끼는 순간" accessibilityState={{ selected: !!record.isFavorite, disabled: favoriting || deleting, busy: favoriting }} disabled={favoriting || deleting}
                 onPress={() => void toggleFavorite()} style={[styles.action, record.isFavorite && styles.favoriteSelected]}>
-                <AppText style={styles.actionLabel}>{record.isFavorite ? '★ 아끼는 순간' : '☆ 아끼는 순간'}</AppText>
+                <Feather name="star" size={14} color={record.isFavorite ? theme.colors.olive : theme.colors.action} accessible={false} />
+                <AppText style={styles.actionLabel}>아끼는 순간</AppText>
               </Pressable>
             </View>
             {!!favoriteError && <AppText accessibilityRole="alert" style={styles.deleteError}>{favoriteError}</AppText>}
@@ -128,7 +134,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   dateText: { gap: 5 },
   month: { color: theme.colors.dateDetail, fontSize: 12, letterSpacing: 2 },
   weekday: { color: theme.colors.dateDetail, fontSize: 12, lineHeight: 20 },
-  place: { color: theme.colors.action, fontSize: 12, lineHeight: 23, marginTop: 12 },
+  placeRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, marginTop: 12 },
+  place: { flexShrink: 1, color: theme.colors.action, fontSize: 12, lineHeight: 23 },
   photo: { marginBottom: theme.spacing.md },
   photoNumber: { textAlign: 'right', color: theme.colors.muted },
   photoMemo: { fontSize: 17, lineHeight: 34, marginTop: 25, marginBottom: 35 },
@@ -137,9 +144,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   small: { fontSize: 12, color: theme.colors.hint },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 23 },
   favoriteSelected: { backgroundColor: theme.colors.selection, borderColor: theme.colors.olive },
-  action: { borderWidth: 1, borderColor: theme.colors.actionBorder, borderRadius: theme.radius.pill, padding: 10, minHeight: 44, justifyContent: 'center' },
+  action: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, borderWidth: 1, borderColor: theme.colors.actionBorder, borderRadius: theme.radius.pill, padding: 10, minHeight: 44, justifyContent: 'center' },
   delete: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingVertical: theme.spacing.sm },
-  deleteLabel: { fontSize: 11, color: theme.colors.error },
+  deleteLabel: { fontSize: 12, color: theme.colors.error },
   deleteError: { color: theme.colors.error, fontSize: 12, lineHeight: 22 },
-  actionLabel: { color: theme.colors.action, fontSize: 11 },
+  actionLabel: { color: theme.colors.action, fontSize: 12 },
 });

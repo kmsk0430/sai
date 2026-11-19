@@ -1,4 +1,4 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
@@ -11,8 +11,16 @@ const radius = 200;
 const maxRegions = 20;
 const channelId = 'place-memories';
 export const memoryNotificationType = 'place-memory';
-export const supportsPlaceMemories = (Platform.OS === 'android' || Platform.OS === 'ios')
-  && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+const nativeTasksAvailable = (Platform.OS === 'android' || Platform.OS === 'ios') && !isRunningInExpoGo();
+// 실기기 검증과 출시 여부가 결정되기 전까지 새 등록과 알림 발송을 중지한다.
+const placeMemoriesEnabled = false;
+export const supportsPlaceMemories = nativeTasksAvailable && placeMemoriesEnabled;
+
+export async function pauseMemoryRegions() {
+  if (nativeTasksAvailable && await TaskManager.isTaskRegisteredAsync(taskName)) {
+    await TaskManager.unregisterTaskAsync(taskName);
+  }
+}
 
 type Point = Pick<Location.LocationRegion, 'latitude' | 'longitude'>;
 
@@ -111,8 +119,12 @@ if (supportsPlaceMemories) {
     }),
   });
 
+}
+
+if (nativeTasksAvailable) {
   TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: Location.LocationRegion }>(
     taskName, async ({ data, error }) => {
+      if (!supportsPlaceMemories) { await pauseMemoryRegions(); return; }
       if (error || data?.eventType !== Location.GeofencingEventType.Enter) return;
       await serialize(async () => {
         if (!await loadMemoriesEnabled() || !canNotify(await Notifications.getPermissionsAsync())) return;

@@ -1,3 +1,4 @@
+import { Feather } from '@react-native-vector-icons/feather';
 import { useDialog } from '@/components/DialogProvider';
 import { PlaceForm } from '@/features/places/PlaceForm';
 import { placeLabel } from '@/features/places/place';
@@ -12,9 +13,9 @@ import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { useTheme } from '@/features/appearance/ThemeProvider';
 import { RecordHeader } from '@/features/records/components/RecordHeader';
-import { englishMonth, formatTime } from '@/features/records/format';
+import { formatTime, selectRecordDay } from '@/features/records/format';
 import { useTypography } from '@/features/settings/TypographyProvider';
-import { createRecord, RecordNotFoundError, updateRecord } from '@/features/records/repository';
+import { createRecord, FutureRecordDateError, RecordNotFoundError, updateRecord } from '@/features/records/repository';
 import { MAX_RECORD_PHOTOS, type PhotoInput } from '@/features/photos/types';
 import { pickPhotos } from '@/features/photos/picker';
 import { PhotoAttachments } from '@/features/photos/PhotoAttachments';
@@ -41,7 +42,9 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   const savingRef = useRef(false);
   const [startedAt] = useState(() => record ? new Date(record.occurredAt) : new Date());
   const [manualAt, setManualAt] = useState<string | null>(null);
-  const [datePickerMode, setDatePickerMode] = useState<'date' | 'time' | null>(null);
+  const [datePicker, setDatePicker] = useState<{ mode: 'date' | 'time'; openedAt: Date } | null>(null);
+  const [dateError, setDateError] = useState('');
+  const [dateAdjusted, setDateAdjusted] = useState(false);
   const [finished, setFinished] = useState(false);
   const [camera, setCamera] = useState<{ saveLocation: boolean } | null>(null);
   const [captureNotice, setCaptureNotice] = useState('');
@@ -59,9 +62,9 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   const disablePrevention = usePreventRemove(!finished && (hasChanges || busy), ({ repeat }) => {
     if (savingRef.current || pickingRef.current) return;
     const discard = () => { setFinished(true); repeat(); };
-    showDialog('변경 내용을 버릴까요?', '저장하지 않은 내용은 사라져요.', [
-      { text: '계속 쓰기', style: 'cancel' },
-      { text: '버리고 돌아가기', style: 'destructive', onPress: discard },
+    showDialog('작성 중인 글에서 나갈까요?', '지금 나가면 작성한 내용이 저장되지 않아요.', [
+      { text: '계속 작성', style: 'cancel' },
+      { text: '저장하지 않고 나가기', style: 'destructive', onPress: discard },
     ]);
   });
 
@@ -81,9 +84,11 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
       setFinished(true);
       disablePrevention();
       if (record) router.dismissTo({ pathname: '/records/[id]', params: { id } });
-      else router.dismissTo('/');
+      else if (router.canGoBack()) router.back();
+      else router.replace('/');
     } catch (error) {
-      setError(error instanceof RecordNotFoundError ? '기록이 삭제되어 수정할 수 없어요. 입력한 글을 복사한 뒤 내 기록으로 돌아가주세요.' : '기록을 저장하지 못했어요. 작성한 내용은 그대로 있으니 다시 시도해주세요.');
+      if (error instanceof FutureRecordDateError) setDateError(error.message);
+      else setError(error instanceof RecordNotFoundError ? '기록이 삭제되어 수정할 수 없어요. 입력한 글을 복사한 뒤 내 기록으로 돌아가주세요.' : '기록을 저장하지 못했어요. 작성한 내용은 그대로 있으니 다시 시도해주세요.');
       savingRef.current = false;
       setSaving(false);
     }
@@ -96,9 +101,10 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
     setError('');
     Keyboard.dismiss();
     try {
-      const picked = await pickPhotos(photos.length);
+      const { photos: picked, suggestLocationSetting } = await pickPhotos(photos.length);
       setPhotos((current) => [...current, ...picked].slice(0, MAX_RECORD_PHOTOS));
       photosAdded(picked);
+      setCaptureNotice(suggestLocationSetting ? '갤러리 사진의 위치는 설정 → 앱 설정 → 갤러리 사진 위치 읽기에서 켤 수 있어요.' : '');
     } catch {
       setError('사진을 가져오지 못했어요. 글은 그대로 남아 있으니 다시 시도해주세요.');
     } finally {
@@ -152,7 +158,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   function openDatePicker(mode: 'date' | 'time') {
     if (savingRef.current || pickingRef.current) return;
     Keyboard.dismiss();
-    setDatePickerMode(mode);
+    setDatePicker({ mode, openedAt: new Date() });
   }
 
   function removePhoto(id: string) {
@@ -185,41 +191,52 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
         <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <RecordHeader saving={busy} editing={!!record} />
-          <AppText variant="date" style={styles.date}>{englishMonth(displayedAt)} {displayDate.getDate()}, {displayDate.getFullYear()}</AppText>
           <AppText variant="title" style={styles.title}>{record ? '남긴 순간을 다듬어볼까요.' : photos.length ? '사진 한 장도, 나의 하루.' : '지금 떠오른 한마디.'}</AppText>
           <View style={styles.dateControls}>
-            <Pressable accessibilityRole="button" accessibilityLabel="기록 날짜 변경" disabled={busy} onPress={() => openDatePicker('date')} style={styles.dateButton}>
-              <AppText style={styles.meta}>{displayDate.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })} ⌄</AppText>
+            <Pressable accessibilityRole="button" accessibilityLabel="기록 날짜 변경" disabled={busy} onPress={() => openDatePicker('date')} style={[styles.dateButton, styles.dateChoice]}>
+              <AppText style={styles.meta}>{displayDate.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</AppText><Feather name="chevron-down" size={14} color={theme.colors.metadata} accessible={false} />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="기록 시간 변경" disabled={busy} onPress={() => openDatePicker('time')} style={styles.dateButton}>
-              <AppText style={styles.meta}>{formatTime(displayedAt)} ⌄</AppText>
+            <Pressable accessibilityRole="button" accessibilityLabel="기록 시간 변경" disabled={busy} onPress={() => openDatePicker('time')} style={[styles.dateButton, styles.dateChoice]}>
+              <AppText style={styles.meta}>{formatTime(displayedAt)}</AppText><Feather name="chevron-down" size={14} color={theme.colors.metadata} accessible={false} />
             </Pressable>
           </View>
-          {datePickerMode && <View>
-            <DateTimePicker value={displayDate} mode={datePickerMode} presentation="dialog" disabled={busy} is24Hour accentColor={theme.colors.olive} themeVariant={colorScheme}
+          {datePicker && <View>
+            <DateTimePicker value={datePicker.mode === 'date' && displayDate > datePicker.openedAt ? datePicker.openedAt : displayDate}
+              maximumDate={datePicker.mode === 'date' ? datePicker.openedAt : undefined} mode={datePicker.mode} presentation="dialog" disabled={busy} is24Hour accentColor={theme.colors.olive} themeVariant={colorScheme}
               positiveButton={{ label: '확인' }} negativeButton={{ label: '취소' }}
-              onDismiss={() => setDatePickerMode(null)}
+              onDismiss={() => setDatePicker(null)}
               onValueChange={(_, selected) => {
                 if (savingRef.current || pickingRef.current) return;
-                // 날짜 선택은 시간을, 시간 선택은 날짜를 그대로 보존한다.
-                const next = new Date(displayedAt);
-                if (datePickerMode === 'date') next.setFullYear(selected.getFullYear(), selected.getMonth(), selected.getDate());
-                else next.setHours(selected.getHours(), selected.getMinutes());
-                if (next.getTime() !== displayDate.getTime()) setManualAt(next.toISOString());
+                const now = new Date();
+                const { date: next, adjusted } = datePicker.mode === 'date'
+                  ? selectRecordDay(displayDate, selected, now)
+                  : { date: new Date(displayedAt), adjusted: false };
+                if (datePicker.mode === 'time') next.setHours(selected.getHours(), selected.getMinutes());
+                if (Platform.OS === 'android') setDatePicker(null);
+                if (next.getTime() !== displayDate.getTime() && next > now) {
+                  setDateError(new FutureRecordDateError().message);
+                  return;
+                }
+                setDateError('');
+                if (next.getTime() !== displayDate.getTime()) {
+                  setDateAdjusted(adjusted);
+                  setManualAt(next.toISOString());
+                }
                 setError('');
-                if (Platform.OS === 'android') setDatePickerMode(null);
               }} />
-            {Platform.OS !== 'android' && <Pressable accessibilityRole="button" onPress={() => setDatePickerMode(null)} style={styles.dateButton}><AppText style={styles.meta}>선택 완료</AppText></Pressable>}
+            {Platform.OS !== 'android' && <Pressable accessibilityRole="button" onPress={() => setDatePicker(null)} style={styles.dateButton}><AppText style={styles.meta}>선택 완료</AppText></Pressable>}
           </View>}
-          {manualAt && <AppText variant="caption" style={styles.captureHint}>직접 선택한 날짜와 시간으로 남겨요.</AppText>}
+          {dateError ? <AppText accessibilityRole="alert" style={styles.dateError}>{dateError}</AppText> : manualAt && <AppText variant="caption" accessibilityLiveRegion="polite" style={styles.captureHint}>{dateAdjusted ? '오늘 날짜를 선택해 시간을 현재 시각으로 맞췄어요.' : '직접 선택한 날짜와 시간으로 남겨요.'}</AppText>}
           {place && <View style={styles.placeRow}>
-            <AppText style={styles.placeLabel}>⌖ {placeLabel(place)}</AppText>
+            <Feather name="map-pin" size={16} color={theme.colors.action} accessible={false} /><AppText style={styles.placeLabel}>{placeLabel(place)}</AppText>
             <Pressable accessibilityRole="button" accessibilityLabel="장소 제거" disabled={busy} onPress={() => { if (!savingRef.current && !pickingRef.current) changePlace(undefined); }} style={styles.dateButton}><AppText style={styles.attachLabel}>제거</AppText></Pressable>
           </View>}
           {looking && <AppText variant="caption" style={styles.captureHint}>사진 위치의 주소를 찾고 있어요. 기다리지 않고 저장해도 괜찮아요.</AppText>}
           {!!addressNotice && <AppText variant="caption" style={styles.captureHint}>{addressNotice}</AppText>}
           {canRetry && !busy && <Pressable accessibilityRole="button" onPress={retryAddress} style={styles.dateButton}><AppText style={styles.attachLabel}>사진 위치로 주소 찾기</AppText></Pressable>}
           <PhotoAttachments photos={photos} disabled={busy} onRemove={removePhoto} onMove={movePhoto} />
+          {/* 사진·위치 안내는 사진 바로 아래에 둔다. 첨부 버튼 아래에서는 화면 밖으로 밀려 보이지 않았다. */}
+          {!!captureNotice && <AppText accessibilityLiveRegion="polite" variant="caption" style={styles.captureHint}>{captureNotice}</AppText>}
           <TextInput accessibilityLabel="기록 내용" placeholder={photos.length ? '남기고 싶은 말이 있나요?' : '그냥 좀 피곤하다.\n그 정도만 남겨도 괜찮아요.'}
             placeholderTextColor={theme.colors.muted} value={memo} onChangeText={(value) => { setMemo(value); setError(''); }}
             multiline textAlignVertical="top" editable={!busy} keyboardAppearance={colorScheme} selectionColor={theme.colors.olive}
@@ -227,14 +244,13 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
           <View style={styles.attachRow}>
             <Pressable accessibilityRole="button" accessibilityLabel="직접 사진 촬영" accessibilityState={{ disabled: busy || photos.length >= MAX_RECORD_PHOTOS }}
               disabled={busy || photos.length >= MAX_RECORD_PHOTOS} onPress={() => void openCamera()} style={styles.attach}>
-              <AppText style={styles.attachLabel}>◎ 촬영</AppText>
+              <Feather name="camera" size={16} color={theme.colors.attachment} accessible={false} /><AppText style={styles.attachLabel}>촬영</AppText>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="사진 붙이기" accessibilityState={{ disabled: busy || photos.length >= MAX_RECORD_PHOTOS, busy: picking }} disabled={busy || photos.length >= MAX_RECORD_PHOTOS} onPress={() => void addPhotos()} style={styles.attach}>
-              <AppText style={styles.attachLabel}>{picking ? '사진 가져오는 중…' : `▧  사진 ${photos.length ? '추가' : '붙이기'}`}</AppText>
+              <Feather name="image" size={16} color={theme.colors.attachment} accessible={false} /><AppText style={styles.attachLabel}>{picking ? '사진 가져오는 중…' : `사진 ${photos.length ? '추가' : '붙이기'}`}</AppText>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={place ? "장소 변경" : "장소 추가"} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { Keyboard.dismiss(); setEditingPlace(true); }} style={styles.attach}><AppText style={styles.attachLabel}>⌖ {place ? "장소 변경" : "장소 추가"}</AppText></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={place ? "장소 변경" : "장소 추가"} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { Keyboard.dismiss(); setEditingPlace(true); }} style={styles.attach}><Feather name="map-pin" size={16} color={theme.colors.attachment} accessible={false} /><AppText style={styles.attachLabel}>{place ? "장소 변경" : "장소 추가"}</AppText></Pressable>
           </View>
-          {!!captureNotice && <AppText variant="caption" style={styles.captureHint}>{captureNotice}</AppText>}
         </ScrollView>
         {/* 입력 내용이 길어져도 저장 영역은 스크롤 밖에서 키보드 위에 유지한다. */}
         <View style={styles.footer}>
@@ -254,22 +270,23 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   flex: { flex: 1 },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: theme.spacing.md },
-  date: { color: theme.colors.dateLabel, fontSize: 12, letterSpacing: 2, marginTop: 34 },
   title: { color: theme.colors.ink, fontSize: 25, fontWeight: '400', letterSpacing: -1, marginTop: 16, marginBottom: 26 },
   dateControls: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, marginTop: 7, marginBottom: 4 },
+  dateChoice: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, },
   dateButton: { minHeight: 44, justifyContent: 'center' },
-  meta: { fontSize: 11, color: theme.colors.metadata },
+  dateError: { fontSize: 12, color: theme.colors.error, lineHeight: 20, marginBottom: theme.spacing.sm },
+  meta: { fontSize: 12, color: theme.colors.metadata },
   input: { minHeight: 330, color: theme.colors.ink, fontSize: 18, lineHeight: 34.2, paddingTop: 24, paddingBottom: 12, paddingHorizontal: 0 },
   photoInput: { minHeight: 135 },
   captureHint: { color: theme.colors.muted, marginBottom: theme.spacing.md },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.colors.selection, borderRadius: theme.radius.button, paddingHorizontal: 12, marginVertical: 8 },
-  placeLabel: { flex: 1, fontSize: 11, lineHeight: 22, color: theme.colors.action },
+  placeLabel: { flex: 1, fontSize: 12, lineHeight: 22, color: theme.colors.action },
   attachRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingTop: 14, paddingBottom: 30 },
-  attach: { borderWidth: 1, borderColor: theme.colors.attachmentBorder, borderRadius: theme.radius.pill, paddingVertical: 9, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },
-  attachLabel: { color: theme.colors.attachment, fontSize: 11 },
+  attach: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, borderWidth: 1, borderColor: theme.colors.attachmentBorder, borderRadius: theme.radius.pill, paddingVertical: 9, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },
+  attachLabel: { color: theme.colors.attachment, fontSize: 12 },
   footer: { flexShrink: 0, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.md, backgroundColor: theme.colors.paper },
   hint: { color: theme.colors.hint, fontSize: 12, textAlign: 'center' },
-  error: { color: theme.colors.error, fontSize: 11, lineHeight: 20, textAlign: 'center', marginTop: 14 },
+  error: { color: theme.colors.error, fontSize: 12, lineHeight: 20, textAlign: 'center', marginTop: 14 },
   save: { backgroundColor: theme.colors.olive, padding: 16, borderRadius: theme.radius.button, minHeight: 49, marginTop: theme.spacing.sm, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.5 },
   saveLabel: { color: theme.colors.onOlive, fontSize: 13 },

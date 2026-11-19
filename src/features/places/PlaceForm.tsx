@@ -1,5 +1,6 @@
+import { DialogOverlay } from '@/components/DialogProvider';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
@@ -19,21 +20,17 @@ export function PlaceForm({ place, onApply, onCancel }: {
   const { fonts } = useTypography();
   const [name, setName] = useState(place?.name ?? '');
   const [address, setAddress] = useState(place?.address ?? '');
+  const [confirming, setConfirming] = useState(false);
+
   function cancel() {
     if (name === (place?.name ?? '') && address === (place?.address ?? '')) { onCancel(); return; }
-    // 네이티브 모달 위에 표시해야 하므로 플랫폼 확인창을 사용한다.
-    if (Platform.OS === 'web') {
-      if (window.confirm('장소 입력을 취소할까요? 입력한 장소는 저장되지 않아요.')) onCancel();
-      return;
-    }
-    Alert.alert('장소 입력을 취소할까요?', '입력한 장소는 저장되지 않아요.', [
-      { text: '계속 쓰기', style: 'cancel' },
-      { text: '버리고 돌아가기', style: 'destructive', onPress: onCancel },
-    ]);
+    Keyboard.dismiss();
+    setConfirming(true);
   }
-  return <Modal visible animationType="slide" onRequestClose={cancel}>
+
+  return <Modal visible animationType="slide" onRequestClose={confirming ? () => setConfirming(false) : cancel}>
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView accessibilityElementsHidden={confirming} importantForAccessibility={confirming ? 'no-hide-descendants' : 'auto'} style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <Pressable accessibilityRole="button" onPress={cancel} style={styles.cancel}><AppText style={styles.secondary}>취소</AppText></Pressable>
           <AppText variant="title" style={styles.title}>어디에서의 순간인가요.</AppText>
@@ -55,6 +52,11 @@ export function PlaceForm({ place, onApply, onCancel }: {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      {confirming && <DialogOverlay inline title="장소 입력에서 나갈까요?" message="지금 나가면 입력한 장소가 저장되지 않아요."
+        actions={[
+          { text: '계속 입력', style: 'cancel', onPress: () => setConfirming(false) },
+          { text: '저장하지 않고 나가기', style: 'destructive', onPress: onCancel },
+        ]} onSelect={(action) => action.onPress?.()} />}
     </SafeAreaView>
   </Modal>;
 }

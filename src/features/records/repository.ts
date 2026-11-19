@@ -30,6 +30,13 @@ export class RecordNotFoundError extends Error {
   }
 }
 
+export class FutureRecordDateError extends Error {
+  constructor() {
+    super('지금보다 늦은 날짜와 시간은 선택할 수 없어요.');
+    this.name = 'FutureRecordDateError';
+  }
+}
+
 function readPhotos(json: string): RecordPhoto[] {
   const value: unknown = JSON.parse(json);
   if (!Array.isArray(value) || value.some((photo: unknown) => !photo || typeof photo !== 'object'
@@ -106,8 +113,13 @@ async function saveRecord(id: string | undefined, input: RecordInput): Promise<s
   const place = normalizePlace(input.place === undefined ? existing?.place : input.place);
   const placeJson = place ? JSON.stringify(place) : null;
   const selectedAt = input.occurredAt ?? existing?.occurredAt ?? new Date().toISOString();
-  if (!Number.isFinite(new Date(selectedAt).getTime())) throw new Error('기록 시각을 확인해주세요.');
-  const occurredAt = new Date(selectedAt).toISOString();
+  const selectedDate = new Date(selectedAt);
+  if (!Number.isFinite(selectedDate.getTime())) throw new Error('기록 시각을 확인해주세요.');
+  // 이전 버전에서 남긴 기록은 기존 날짜를 유지하는 수정도 허용한다.
+  if (selectedDate.getTime() > Date.now() && selectedDate.getTime() !== Date.parse(existing?.occurredAt ?? '')) {
+    throw new FutureRecordDateError();
+  }
+  const occurredAt = selectedDate.toISOString();
   const database = await getDatabase();
   const prepared = await preparePhotos(input.photos, existing?.photos ?? []);
   let resultId: string;

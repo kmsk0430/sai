@@ -1,3 +1,4 @@
+import { Feather } from '@react-native-vector-icons/feather';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
@@ -5,10 +6,10 @@ import type { AppTheme, ThemeMode } from '@/constants/theme';
 import { useTheme } from '@/features/appearance/ThemeProvider';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 
-const modes: { value: ThemeMode; label: string; symbol: string }[] = [
-  { value: 'system', label: '시스템', symbol: '◐' },
-  { value: 'light', label: '라이트', symbol: '☼' },
-  { value: 'dark', label: '다크', symbol: '☾' },
+const modes: { value: ThemeMode; label: string; icon: 'monitor' | 'sun' | 'moon' }[] = [
+  { value: 'system', label: '시스템', icon: 'monitor' },
+  { value: 'light', label: '라이트', icon: 'sun' },
+  { value: 'dark', label: '다크', icon: 'moon' },
 ];
 
 export function AppearanceSetting() {
@@ -27,7 +28,7 @@ export function AppearanceSetting() {
       {modes.map((item) => <Pressable key={item.value} accessibilityRole="radio" accessibilityLabel={`${item.label} 모드`}
         accessibilityState={{ checked: mode === item.value, disabled: saving }} disabled={saving} onPress={() => void select(item.value)}
         style={[styles.option, mode === item.value && styles.selected]}>
-        <AppText variant="symbol" style={mode === item.value ? styles.active : styles.inactive}>{item.symbol}</AppText>
+        <Feather name={item.icon} size={18} color={mode === item.value ? theme.colors.olive : theme.colors.muted} accessible={false} />
         <AppText style={[styles.optionLabel, mode === item.value && styles.active]}>{item.label}</AppText>
       </Pressable>)}
     </View>
@@ -45,7 +46,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   option: { flex: 1, minHeight: 80, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10, borderRadius: theme.radius.button, borderWidth: 1, borderColor: theme.colors.border },
   selected: { backgroundColor: theme.colors.selection, borderColor: theme.colors.olive },
   active: { color: theme.colors.olive },
-  inactive: { color: theme.colors.muted },
   optionLabel: { color: theme.colors.muted, fontSize: 12 },
   error: { color: theme.colors.error, lineHeight: 23 },
 });

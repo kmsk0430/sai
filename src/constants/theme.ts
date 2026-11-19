@@ -8,7 +8,9 @@ const lightColors = {
   surface: '#FFFFFF',
   onOlive: '#F8F7F2',
   cameraPreview: '#11120F',
-  switchThumbOff: '#657452',
+  switchThumbOff: '#858780',
+  switchThumbDisabled: '#B8BAB0',
+  switchTrackDisabled: '#ECEDE7',
   switchTrackOn: '#C9CEBC',
   brandAccent: '#7E8A69',
   date: '#686F60',
@@ -48,7 +50,7 @@ const darkColors: ThemeColors = {
   attachment: '#AFBE99', hint: '#A1A599', error: '#D4A58C', dateNumber: '#AFBE99',
   dateDetail: '#AFB4A6', detailBorder: '#3B4135', actionBorder: '#454E3D', action: '#AFBE99',
   selection: '#30372A', shadow: '#000000',
-  danger: '#F0A59E', switchThumbOff: '#A1A599', switchTrackOn: '#3F5034',
+  danger: '#F0A59E', switchThumbOff: '#A1A599', switchThumbDisabled: '#66695E', switchTrackDisabled: '#30342C', switchTrackOn: '#3F5034',
 };
 
 const layout = {

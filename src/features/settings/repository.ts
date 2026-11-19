@@ -4,6 +4,7 @@ import { isThemeMode, type ThemeMode } from '@/constants/theme';
 
 const TYPOGRAPHY_KEY = 'typography-preset';
 const CAPTURE_LOCATION_KEY = 'capture-location';
+const GALLERY_LOCATION_KEY = 'gallery-photo-location';
 const THEME_MODE_KEY = 'appearance-mode';
 const legacyTypography: Record<string, TypographyId> = {
   A: 'pretendard', B: 'gowun-batang', C: 'gowun-dodum',
@@ -46,6 +47,19 @@ export async function saveCaptureLocation(enabled: boolean) {
   const database = await getDatabase();
   await database.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     CAPTURE_LOCATION_KEY, enabled ? 'on' : 'off');
+}
+
+/** 갤러리 사진의 원본 위치를 읽을지에 대한 사용자의 선택. 기본은 꺼짐이며 실제 권한 상태와는 별개다. */
+export async function loadGalleryLocation(): Promise<boolean> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', GALLERY_LOCATION_KEY);
+  return row?.value === 'on';
+}
+
+export async function saveGalleryLocation(enabled: boolean) {
+  const database = await getDatabase();
+  await database.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    GALLERY_LOCATION_KEY, enabled ? 'on' : 'off');
 }
 
 export async function loadThemeMode(): Promise<ThemeMode> {

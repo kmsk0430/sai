@@ -43,7 +43,7 @@ export const textStyles = {
   brand: { fontSize: 28, lineHeight: 38 },
   title: { fontSize: 30, lineHeight: 42 },
   body: { fontSize: 17, lineHeight: 31 },
-  caption: { fontSize: 11, lineHeight: 20 },
+  caption: { fontSize: 12, lineHeight: 20 },
   label: { fontSize: 13, lineHeight: 22 },
   date: { fontSize: 12, lineHeight: 20 },
   number: { fontSize: 52, lineHeight: 66 },

@@ -1,0 +1,175 @@
+diff --git a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ImagePickerOptions.kt b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ImagePickerOptions.kt
+index 81dcf5d..414f3bd 100644
+--- a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ImagePickerOptions.kt
++++ b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/ImagePickerOptions.kt
+@@ -36,6 +36,13 @@ internal class ImagePickerOptions : Record, Serializable {
+   @Field
+   var exif: Boolean = false
+ 
++  /**
++   * Whether GPS tags stripped by the photo picker may be read back from the MediaStore original.
++   * Needs `exif` and the ACCESS_MEDIA_LOCATION permission.
++   */
++  @Field
++  var originalLocation: Boolean = false
++
+   @Field
+   var mediaTypes: Array<JSMediaTypes> = arrayOf(JSMediaTypes.IMAGES)
+ 
+diff --git a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/MediaHandler.kt b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/MediaHandler.kt
+index 22076ad..e503a2c 100644
+--- a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/MediaHandler.kt
++++ b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/MediaHandler.kt
+@@ -1,11 +1,19 @@
+ package expo.modules.imagepicker
+ 
++import android.Manifest
++import android.content.ContentUris
+ import android.content.Context
++import android.content.pm.PackageManager
+ import android.media.MediaMetadataRetriever
+ import android.net.Uri
++import android.os.Build
++import android.os.Bundle
++import android.provider.MediaStore
+ import android.provider.OpenableColumns
+ import android.util.Base64
++import androidx.core.content.ContextCompat
+ import androidx.core.net.toUri
++import androidx.exifinterface.media.ExifInterface
+ import expo.modules.imagepicker.contracts.MediaList
+ import expo.modules.imagepicker.exporters.CompressionImageExporter
+ import expo.modules.imagepicker.exporters.ImageExporter
+@@ -59,10 +67,10 @@ internal class MediaHandler(
+     val base64 = options.base64.takeIf { it }
+       ?.let { exportedImage.data(context.contentResolver) }
+       ?.let { Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP) }
++    val fileData = getAdditionalFileData(sourceUri)
+     val exif = options.exif.takeIf { it }
+       ?.let { exportedImage.exif(context.contentResolver) }
+-
+-    val fileData = getAdditionalFileData(sourceUri)
++      ?.also { if (options.originalLocation) addOriginalLocation(it, sourceUri, fileData) }
+ 
+     return ImagePickerAsset(
+       type = MediaType.IMAGE,
+@@ -78,6 +86,68 @@ internal class MediaHandler(
+     )
+   }
+ 
++  /**
++   * The photo picker strips GPS tags from the files it hands over. When the user has granted
++   * ACCESS_MEDIA_LOCATION, read the coordinates from the MediaStore original of the picked photo.
++   * Nothing is added when the original can't be identified.
++   */
++  private fun addOriginalLocation(exif: Bundle, sourceUri: Uri, fileData: AdditionalFileData?) {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
++      return
++    }
++    val hasLocation = exif.getDouble(ExifInterface.TAG_GPS_LATITUDE, 0.0) != 0.0 ||
++      exif.getDouble(ExifInterface.TAG_GPS_LONGITUDE, 0.0) != 0.0
++    if (hasLocation ||
++      ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED
++    ) {
++      return
++    }
++    runCatching {
++      val size = fileData?.fileSize ?: return
++      val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
++      val ids = sourceUri.localPickerMediaId()?.let { listOf(it) } ?: queryIds(
++        collection,
++        "${MediaStore.Images.Media.DISPLAY_NAME} = ? AND ${MediaStore.Images.Media.SIZE} = ?",
++        arrayOf(fileData.fileName ?: return, size.toString())
++      )
++      val found = ids.map { id ->
++        // The byte size guards against an id that points at a different photo.
++        if (queryIds(collection, "${MediaStore.Images.Media._ID} = ? AND ${MediaStore.Images.Media.SIZE} = ?", arrayOf(id.toString(), size.toString())).isEmpty()) {
++          return
++        }
++        val original = MediaStore.setRequireOriginal(ContentUris.withAppendedId(collection, id))
++        context.contentResolver.openInputStream(original)?.use { ExifInterface(it).latLong } ?: return
++      }
++      // Copies of one photo share name and size; accept several matches only when they agree.
++      val latLong = found.firstOrNull()?.takeIf { first -> found.all { it.contentEquals(first) } } ?: return
++      exif.putDouble(ExifInterface.TAG_GPS_LATITUDE, latLong[0])
++      exif.putDouble(ExifInterface.TAG_GPS_LONGITUDE, latLong[1])
++      // latLong is already signed, so keep the refs consistent with it.
++      exif.putString(ExifInterface.TAG_GPS_LATITUDE_REF, if (latLong[0] < 0) "S" else "N")
++      exif.putString(ExifInterface.TAG_GPS_LONGITUDE_REF, if (latLong[1] < 0) "W" else "E")
++    }
++  }
++
++  /**
++   * Local photo picker uris look like
++   * `content://media/picker/<user>/com.android.providers.media.photopicker/media/<MediaStore id>`.
++   * Cloud items use another provider authority and have no MediaStore row.
++   */
++  private fun Uri.localPickerMediaId(): Long? =
++    lastPathSegment?.toLongOrNull()?.takeIf {
++      authority == MediaStore.AUTHORITY && pathSegments.contains("com.android.providers.media.photopicker")
++    }
++
++  private fun queryIds(collection: Uri, selection: String, args: Array<String>): List<Long> {
++    val ids = mutableListOf<Long>()
++    context.contentResolver.query(collection, arrayOf(MediaStore.Images.Media._ID), selection, args, null)?.use { cursor ->
++      while (cursor.moveToNext() && ids.size < 20) {
++        ids.add(cursor.getLong(0))
++      }
++    }
++    return ids
++  }
++
+   private fun getAdditionalFileData(uri: Uri): AdditionalFileData? {
+     val queriedFields = listOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE).toTypedArray()
+     return context.contentResolver.query(uri, queriedFields, null, null, null)?.use { cursor ->
+diff --git a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/contracts/ImageLibraryContract.kt b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/contracts/ImageLibraryContract.kt
+index e0dd37c..0512b0b 100644
+--- a/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/contracts/ImageLibraryContract.kt
++++ b/node_modules/expo-image-picker/android/src/main/java/expo/modules/imagepicker/contracts/ImageLibraryContract.kt
+@@ -5,6 +5,7 @@ import android.content.ContentResolver
+ import android.content.Context
+ import android.content.Intent
+ import android.net.Uri
++import android.provider.MediaStore
+ import androidx.activity.result.PickVisualMediaRequest
+ import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+@@ -63,20 +64,20 @@ internal class ImageLibraryContract(
+       if (selectionLimit == 1) {
+         // If multiple selection is allowed but the limit is 1, we should ignore
+         // the multiple selection flag and just treat it as a single selection.
+-        return PickVisualMedia().createIntent(context, request)
++        return PickVisualMedia().createIntent(context, request).requestPhotoLocation(input.options.exif)
+       }
+ 
+       if (selectionLimit > 1) {
+-        return PickMultipleVisualMedia(selectionLimit).createIntent(context, request)
++        return PickMultipleVisualMedia(selectionLimit).createIntent(context, request).requestPhotoLocation(input.options.exif)
+       }
+ 
+       // If the selection limit is 0, it is the same as unlimited selection.
+       if (selectionLimit == UNLIMITED_SELECTION) {
+-        return PickMultipleVisualMedia().createIntent(context, request)
++        return PickMultipleVisualMedia().createIntent(context, request).requestPhotoLocation(input.options.exif)
+       }
+     }
+ 
+-    return PickVisualMedia().createIntent(context, request)
++    return PickVisualMedia().createIntent(context, request).requestPhotoLocation(input.options.exif)
+   }
+ 
+   override fun parseResult(input: ImageLibraryContractOptions, resultCode: Int, intent: Intent?) =
+@@ -112,6 +113,13 @@ internal class ImageLibraryContract(
+       } ?: ImagePickerContractResult.Error
+     }
+ 
++  private fun Intent.requestPhotoLocation(enabled: Boolean) = apply {
++    if (enabled && action == MediaStore.ACTION_PICK_IMAGES) {
++      // Use the documented extra directly so builds can still target SDK 36.
++      putExtra("android.provider.extra.REQUEST_LOCATION_METADATA_ACCESS", true)
++    }
++  }
++
+   private fun createLegacyIntent(options: ImagePickerOptions) = Intent(Intent.ACTION_GET_CONTENT)
+     .addCategory(Intent.CATEGORY_OPENABLE)
+     .setType("*/*")

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import { memoryNotificationType, refreshMemoryRegions, supportsPlaceMemories } from '@/features/memories/geofencing';
+import { memoryNotificationType, pauseMemoryRegions, refreshMemoryRegions, supportsPlaceMemories } from '@/features/memories/geofencing';
 
 export function PlaceMemoryEvents() {
   const router = useRouter();
@@ -15,7 +15,10 @@ export function PlaceMemoryEvents() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!supportsPlaceMemories) return;
+    if (!supportsPlaceMemories) {
+      void pauseMemoryRegions().catch(() => {});
+      return;
+    }
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') void refreshMemoryRegions().catch(() => {});
     });

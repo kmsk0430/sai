@@ -1,3 +1,4 @@
+import { Feather } from '@react-native-vector-icons/feather';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,17 +40,18 @@ export default function SearchScreen() {
         <AppText variant="title" style={styles.title}>남겨 둔 순간 찾기.</AppText>
         <AppText style={styles.description}>한마디나 장소로, 다시 꺼내보세요.</AppText>
         <View style={styles.search}>
-          <AppText variant="symbol" style={styles.searchIcon}>⌕</AppText>
+          <Feather name="search" size={20} color={theme.colors.olive} accessible={false} />
           <TextInput accessibilityLabel="메모·장소 검색" placeholder="메모, 장소 이름, 주소" placeholderTextColor={theme.colors.muted}
             value={text} onChangeText={changeText} maxLength={120} returnKeyType="search" autoCorrect={false} autoCapitalize="none"
             keyboardAppearance={colorScheme} selectionColor={theme.colors.olive} style={[styles.input, { fontFamily: fonts.ui }]}
             onSubmitEditing={() => { setKeyword(text.trim()); Keyboard.dismiss(); }} />
-          {!!text && <Pressable accessibilityRole="button" accessibilityLabel="검색어 지우기" onPress={() => { changeText(''); setKeyword(''); }} style={styles.clear}><AppText style={styles.clearLabel}>×</AppText></Pressable>}
+          {!!text && <Pressable accessibilityRole="button" accessibilityLabel="검색어 지우기" onPress={() => { changeText(''); setKeyword(''); }} style={styles.clear}><Feather name="x" size={20} color={theme.colors.muted} accessible={false} /></Pressable>}
         </View>
         <View style={styles.filters}>
           {[false, true].map((favorite) => <Pressable key={String(favorite)} accessibilityRole="button" accessibilityState={{ selected: favoritesOnly === favorite }}
             onPress={() => { setFavoritesOnly(favorite); setLimit(50); Keyboard.dismiss(); }} style={[styles.filter, favoritesOnly === favorite && styles.selected]}>
-            <AppText style={[styles.filterLabel, favoritesOnly === favorite && styles.selectedLabel]}>{favorite ? '★ 아끼는 순간' : '모든 순간'}</AppText>
+            {favorite && <Feather name="star" size={14} color={favoritesOnly ? theme.colors.olive : theme.colors.muted} accessible={false} />}
+            <AppText style={[styles.filterLabel, favoritesOnly === favorite && styles.selectedLabel]}>{favorite ? '아끼는 순간' : '모든 순간'}</AppText>
           </Pressable>)}
         </View>
       </View>
@@ -58,7 +60,7 @@ export default function SearchScreen() {
         ListHeaderComponent={<AppText style={styles.result}>{keyword ? `‘${keyword}’ 검색 결과` : favoritesOnly ? '아끼는 순간들' : '최근 남긴 순간들'}</AppText>}
         ListEmptyComponent={<View style={styles.empty}>
           <AppText variant="body" style={styles.emptyTitle}>{keyword ? '찾는 순간이 아직 없어요.' : favoritesOnly ? '아끼는 순간이 아직 없어요.' : '아직 남긴 순간이 없어요.'}</AppText>
-          <AppText style={styles.description}>{keyword ? '다른 말이나 장소로 찾아보세요.' : favoritesOnly ? '기록 상세에서 ☆ 아끼는 순간을 눌러보세요.' : '아래 + 버튼으로 첫 순간을 남겨보세요.'}</AppText>
+          <AppText style={styles.description}>{keyword ? '다른 말이나 장소로 찾아보세요.' : favoritesOnly ? '기록 상세에서 아끼는 순간을 눌러보세요.' : '아래 작성 버튼으로 첫 순간을 남겨보세요.'}</AppText>
         </View>}
         renderItem={({ item }) => <RecordCard record={item} showDate />}
         ListFooterComponent={records?.length === limit ? <Pressable accessibilityRole="button" onPress={() => setLimit((value) => value + 50)} style={styles.more}><AppText style={styles.filterLabel}>순간 더 보기</AppText></Pressable> : undefined}
@@ -74,18 +76,16 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   header: { padding: theme.spacing.lg, gap: theme.spacing.md },
   title: { fontSize: 28, lineHeight: 42, marginTop: 14 },
   description: { fontSize: 12, lineHeight: 22, color: theme.colors.muted },
-  search: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: theme.colors.actionBorder, minHeight: 50 },
-  searchIcon: { fontSize: 25, color: theme.colors.olive, marginRight: 10 },
+  search: { gap: theme.spacing.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: theme.colors.actionBorder, minHeight: 50 },
   input: { flex: 1, minWidth: 0, color: theme.colors.ink, fontSize: 14, paddingVertical: 12 },
   clear: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  clearLabel: { color: theme.colors.muted, fontSize: 24 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  filter: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.actionBorder, borderRadius: theme.radius.pill, paddingHorizontal: 16, paddingVertical: 10 },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.actionBorder, borderRadius: theme.radius.pill, paddingHorizontal: 16, paddingVertical: 10 },
   selected: { backgroundColor: theme.colors.selection, borderColor: theme.colors.olive },
   filterLabel: { fontSize: 12, color: theme.colors.muted },
   selectedLabel: { color: theme.colors.olive },
   list: { paddingBottom: theme.spacing.lg, flexGrow: 1 },
-  result: { color: theme.colors.muted, fontSize: 11, lineHeight: 20, marginHorizontal: theme.spacing.lg, marginBottom: theme.spacing.lg },
+  result: { color: theme.colors.muted, fontSize: 12, lineHeight: 20, marginHorizontal: theme.spacing.lg, marginBottom: theme.spacing.lg },
   empty: { padding: theme.spacing.lg, gap: theme.spacing.md },
   emptyTitle: { fontSize: 17, lineHeight: 29 },
   more: { padding: theme.spacing.md, minHeight: 48, alignItems: 'center' },

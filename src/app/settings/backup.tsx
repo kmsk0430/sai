@@ -11,6 +11,8 @@ import { useTheme } from '@/features/appearance/ThemeProvider';
 import { SettingsHeader } from '@/features/settings/SettingsHeader';
 import { createBackup, discardBackup, inspectBackupFile, prepareBackup, restoreBackup, type PreparedBackup } from '@/features/backup/repository';
 
+import { markBackedUp } from '@/features/backup/status';
+import { useBackupStatus } from '@/features/backup/useBackupStatus';
 import { connectDrive, disconnectDrive, downloadDriveBackup, driveBackupAvailable, listDriveBackups, removeCachedDriveFile, uploadDriveBackup, type DriveBackup } from '@/features/backup/drive';
 
 export default function BackupScreen() {
@@ -27,6 +29,7 @@ export default function BackupScreen() {
   const [driveBackups, setDriveBackups] = useState<DriveBackup[] | null>(null);
   const [prepared, setPrepared] = useState<PreparedBackup | null>(null);
   const preparedRef = useRef<PreparedBackup | null>(null);
+  const { status, refresh: refreshStatus } = useBackupStatus();
 
   usePreventRemove(busy, () => showDialog('백업 처리 중이에요', '작업이 끝날 때까지 잠시 기다려주세요.'));
   useEffect(() => () => {
@@ -62,6 +65,8 @@ export default function BackupScreen() {
       setProgress('백업 파일을 저장할 곳을 선택해주세요.');
       // 수신 앱이 읽을 시간을 보장하기 위해 공유 직후 지우지 않고 하루 뒤 정리한다.
       await Sharing.shareAsync(file.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive', dialogTitle: '사이 백업 저장하기' });
+      // Android 공유창은 저장 여부를 알려주지 않는다. 파일을 만들어 내보낸 시각으로 기록한다.
+      await markBackedUp('file').then(refreshStatus).catch(() => {});
       setMessage('공유창을 닫았어요. 선택한 앱에 백업 파일이 저장됐는지 확인해주세요. 취소했다면 다시 내보낼 수 있어요.');
     });
   }
@@ -110,6 +115,7 @@ export default function BackupScreen() {
         setProgress('Google Drive에 백업을 저장하고 있어요.');
         await uploadDriveBackup(file, token);
         setDriveBackups(null);
+        await markBackedUp('drive').then(refreshStatus).catch(() => {});
         setMessage('내 Google Drive에 백업을 저장했어요.');
       } finally {
         discardBackup(file.parentDirectory);
@@ -165,6 +171,14 @@ export default function BackupScreen() {
       <View style={styles.notice}>
         <AppText style={styles.noticeText}>앱을 삭제하면 기기에 저장한 기록도 사라질 수 있어요. 중요한 기록은 주기적으로 백업해주세요.</AppText>
       </View>
+      {status && <View style={styles.lastBackup}>
+        <AppText style={styles.statusTitle}>{status.lastAt
+          ? `마지막 백업 · ${new Date(status.lastAt).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}`
+          : '아직 백업한 적 없어요'}</AppText>
+        <AppText variant="caption" style={styles.statusDetail}>{status.lastAt
+          ? `${status.kind === 'drive' ? 'Google Drive에 저장했어요.' : '백업 파일로 내보냈어요.'} ${status.newRecords ? `그 뒤로 새 기록이 ${status.newRecords}개 늘었어요.` : '그 뒤로 새로 남긴 기록은 없어요.'}`
+          : status.newRecords ? `지금까지 남긴 기록 ${status.newRecords}개가 이 기기에만 있어요.` : '기록을 남기면 여기서 백업 상태를 볼 수 있어요.'}</AppText>
+      </View>}
       <View style={styles.section}>
         <AppText style={styles.label}>백업 내보내기</AppText>
         <AppText variant="caption" style={styles.description}>모든 글·사진·날짜·장소를 ZIP 파일로 만들어요. 글꼴 설정은 포함하지 않아요.</AppText>
@@ -219,15 +233,17 @@ export default function BackupScreen() {
           <AppText style={styles.secondaryText}>가져오기 취소</AppText>
         </Pressable>
       </View>}
+      <AppText variant="caption" style={styles.footer}>{driveBackupAvailable ? 'Drive에 백업하면 현재 기록과 사진을 연결한 Google 계정에 저장해요. ' : ''}파일에는 개인 글·사진·장소와 사진에 남은 메타데이터가 포함될 수 있어요. 암호화되지 않은 파일이므로 안전한 곳에 보관해주세요.</AppText>
+      <AppText variant="caption" style={styles.footer}>백업 한도: 기록 10,000개 · 사진 20,000장 · 사진당 100MB · 전체 ZIP 2GB. 복원할 때는 백업 크기의 약 2배에 해당하는 여유 공간이 필요해요.</AppText>
+    </ScrollView>
+    {(busy || !!error || !!message) && <View style={styles.status}>
       {busy && <View style={styles.progress}>
         <ActivityIndicator color={theme.colors.olive} accessibilityLabel="백업 처리 중" />
         <AppText variant="caption" accessibilityLiveRegion="polite">{progress || '파일 선택을 기다리고 있어요.'}</AppText>
       </View>}
       {!!error && <AppText accessibilityRole="alert" style={styles.warning}>{error}</AppText>}
       {!!message && <AppText accessibilityLiveRegion="polite" style={styles.description}>{message}</AppText>}
-      <AppText variant="caption" style={styles.footer}>Drive에 백업하면 현재 기록과 사진을 연결한 Google 계정에 저장해요. 파일에는 개인 글·사진·장소와 사진에 남은 메타데이터가 포함될 수 있어요. 암호화되지 않은 파일이므로 안전한 곳에 보관해주세요.</AppText>
-      <AppText variant="caption" style={styles.footer}>백업 한도: 기록 10,000개 · 사진 20,000장 · 사진당 100MB · 전체 ZIP 2GB. 복원할 때는 백업 크기의 약 2배에 해당하는 여유 공간이 필요해요.</AppText>
-    </ScrollView>
+    </View>}
   </SafeAreaView>;
 }
 
@@ -238,6 +254,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   description: { color: theme.colors.muted, lineHeight: 24, marginBottom: theme.spacing.md },
   notice: { backgroundColor: theme.colors.selection, borderRadius: theme.radius.button, padding: theme.spacing.md, marginBottom: theme.spacing.lg },
   noticeText: { color: theme.colors.olive, lineHeight: 24 },
+  lastBackup: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.button, padding: theme.spacing.md, marginBottom: theme.spacing.md, gap: theme.spacing.xs },
+  statusTitle: { fontSize: 15, color: theme.colors.ink },
+  statusDetail: { color: theme.colors.muted },
   section: { borderBottomWidth: 1, borderColor: theme.colors.border, paddingVertical: theme.spacing.md, gap: theme.spacing.sm },
   label: { fontSize: 17, color: theme.colors.ink, marginBottom: theme.spacing.sm },
   primary: { backgroundColor: theme.colors.olive, borderRadius: theme.radius.button, minHeight: 48, padding: 14, alignItems: 'center' },
@@ -248,6 +267,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   preview: { padding: theme.spacing.md, marginVertical: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.olive, borderRadius: theme.radius.button },
   warning: { color: theme.colors.error, lineHeight: 24, marginBottom: theme.spacing.md },
   cancel: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing.sm },
-  progress: { alignItems: 'center', gap: theme.spacing.sm, marginVertical: theme.spacing.lg },
+  status: { alignSelf: 'center', width: '100%', maxWidth: 600, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm, borderTopWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.paper },
+  progress: { alignItems: 'center', gap: theme.spacing.sm, marginVertical: theme.spacing.sm },
   footer: { color: theme.colors.muted, lineHeight: 22, marginTop: theme.spacing.md },
 });

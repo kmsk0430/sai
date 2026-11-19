@@ -1,9 +1,11 @@
+import { Feather } from '@react-native-vector-icons/feather';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { RecordCard } from '@/features/records/components/RecordCard';
 import { RecordNavigation } from '@/features/records/components/RecordNavigation';
@@ -14,6 +16,7 @@ import { RecordFeedback } from '@/features/records/components/RecordFeedback';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { theme } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [limit, setLimit] = useState(50);
   const query = useCallback(() => listRecords(limit), [limit]);
@@ -28,7 +31,7 @@ export default function HomeScreen() {
           <View style={styles.headerRight}>
             <AppText variant="caption" style={styles.private}>나만 보는 기록 ◦</AppText>
             <Pressable accessibilityRole="button" accessibilityLabel="설정" onPress={() => router.navigate('/settings')} style={styles.settings}>
-              <AppText variant="symbol" style={styles.settingsIcon}>⚙</AppText>
+              <Feather name="settings" size={20} color={theme.colors.muted} accessible={false} />
             </Pressable>
           </View>
         </View>
@@ -78,12 +81,11 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.spacing.lg, paddingTop: 14, paddingBottom: 12 },
-  headerRight: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   settings: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  settingsIcon: { color: theme.colors.muted, fontSize: 21 },
   brand: { fontSize: 28, letterSpacing: -2, color: theme.colors.ink },
   dot: { color: theme.colors.brandAccent },
-  private: { fontSize: 11, color: theme.colors.muted },
+  private: { fontSize: 12, color: theme.colors.muted },
   list: { paddingBottom: theme.spacing.lg },
   month: { paddingHorizontal: theme.spacing.lg, paddingTop: 17, paddingBottom: 25 },
   heading: { fontSize: 30, fontWeight: '400', letterSpacing: -1, color: theme.colors.ink, marginTop: 7, marginBottom: 8 },

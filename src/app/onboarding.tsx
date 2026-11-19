@@ -1,3 +1,4 @@
+import { Feather } from '@react-native-vector-icons/feather';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -54,9 +55,9 @@ export default function OnboardingScreen() {
             <View style={styles.rule} />
             <AppText variant="caption" style={styles.exampleLabel}>사진만 있어도, 한마디만 있어도 괜찮아요.</AppText>
           </View>
-          <AppText variant="caption" style={styles.footnote}>계정 없이 시작하고, 기록은 이 기기에 보관해요.</AppText>
+          <AppText variant="caption" style={styles.footnote}>계정 없이 시작해요. 기록은 이 기기에만 보관되니, 앱을 지우기 전에는 설정에서 백업해 주세요.</AppText>
         </> : <>
-          <View style={styles.locationMark}><AppText variant="symbol" style={styles.locationSymbol}>⌖</AppText></View>
+          <View style={styles.locationMark}><Feather name="map-pin" size={30} color={theme.colors.olive} accessible={false} /></View>
           <AppText variant="title" accessibilityRole="header" style={styles.title}>촬영한 장소도{ '\n' }함께 남길까요?</AppText>
           <AppText style={styles.description}>사이에서 사진을 찍을 때{ '\n' }촬영 당시 위치를 함께 보관해요.</AppText>
           <View style={styles.details}>
@@ -83,7 +84,7 @@ export default function OnboardingScreen() {
             <AppText style={styles.secondaryText}>지금은 건너뛰기</AppText>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { setError(''); setStep('intro'); }} style={styles.previous}>
-            <AppText variant="caption" style={styles.footnote}>‹ 앱 소개 다시 보기</AppText>
+            <Feather name="chevron-left" size={15} color={theme.colors.muted} accessible={false} /><AppText variant="caption" style={styles.footnote}>앱 소개 다시 보기</AppText>
           </Pressable>
         </>}
       </View>
@@ -108,7 +109,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   rule: { height: 1, backgroundColor: theme.colors.border, marginBottom: theme.spacing.md },
   footnote: { color: theme.colors.muted, lineHeight: 22 },
   locationMark: { width: 64, height: 64, borderRadius: 32, backgroundColor: theme.colors.selection, alignItems: 'center', justifyContent: 'center', marginBottom: theme.spacing.lg },
-  locationSymbol: { color: theme.colors.olive, fontSize: 36, lineHeight: 44 },
   details: { gap: theme.spacing.sm, borderLeftWidth: 2, borderColor: theme.colors.quoteBorder, paddingLeft: theme.spacing.md, marginVertical: theme.spacing.lg },
   detail: { color: theme.colors.olive, lineHeight: 24 },
   footer: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.spacing.lg, gap: theme.spacing.sm },
@@ -116,7 +116,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   primaryText: { color: theme.colors.onOlive, fontSize: 14 },
   secondary: { minHeight: 48, padding: theme.spacing.sm, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { color: theme.colors.olive },
-  previous: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  previous: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, minHeight: 44, justifyContent: 'center' },
   disabled: { opacity: 0.45 },
   error: { color: theme.colors.error, lineHeight: 23 },
   spinner: { marginBottom: theme.spacing.sm },

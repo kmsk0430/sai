@@ -45,6 +45,9 @@ function AppNavigator() {
       <Stack.Screen name="records/[id]/edit" />
       <Stack.Screen name="records/[id]/share" />
       <Stack.Screen name="settings/index" />
+      <Stack.Screen name="settings/appearance" />
+      <Stack.Screen name="settings/app" />
+      <Stack.Screen name="records/[id]/photo" />
       <Stack.Screen name="settings/backup" />
       <Stack.Screen name="settings/font-licenses" />
     </Stack.Protected>

@@ -578,3 +578,60 @@ test('DB 커밋 후 연결 종료 오류에도 DB가 참조하는 복원 사진 
 });
 
 after(() => { sqlite.close(); fs.rmSync(root, { recursive: true, force: true }); });
+
+test('새 미래 기록과 미래 시각으로의 변경을 막고 이전 버전의 기록 시각은 보존', async () => {
+  reset();
+  const future = new Date(Date.now() + 60_000).toISOString();
+  const later = new Date(Date.now() + 120_000).toISOString();
+  const rejectsFuture = { name: 'FutureRecordDateError' };
+
+  await assert.rejects(records.createRecord({ memo: '미래 기록', photos: [], occurredAt: future }), rejectsFuture);
+  const id = await records.createRecord({ memo: '오늘의 기록', photos: [], occurredAt: at });
+  await assert.rejects(records.updateRecord(id, { memo: '수정', photos: [], occurredAt: future }), rejectsFuture);
+  assert.equal((await records.getRecord(id)).memo, '오늘의 기록');
+
+  sqlite.prepare('UPDATE records SET occurred_at = ? WHERE id = ?').run(future, id);
+  await assert.rejects(records.updateRecord(id, { memo: '수정', photos: [], occurredAt: later }), rejectsFuture);
+  await records.updateRecord(id, { memo: '날짜를 유지한 수정', photos: [], occurredAt: future });
+  assert.equal((await records.getRecord(id)).occurredAt, future);
+  await records.updateRecord(id, { memo: '날짜 수정', photos: [], occurredAt: at });
+  assert.equal((await records.getRecord(id)).occurredAt, at);
+});
+
+test('오늘로 옮길 때 아직 지나지 않은 시각만 현재 시각으로 맞춘다', () => {
+  const { selectRecordDay } = load('@/features/records/format');
+  const now = new Date(2026, 10, 19, 10, 30, 12, 345);
+  const late = new Date(2026, 10, 18, 23, 15, 8, 123);
+  const early = new Date(2026, 10, 18, 9, 15, 8, 123);
+
+  assert.deepEqual(selectRecordDay(late, now, now), { date: now, adjusted: true });
+  assert.deepEqual(selectRecordDay(early, now, now), {
+    date: new Date(2026, 10, 19, 9, 15, 8, 123), adjusted: false,
+  });
+  assert.deepEqual(selectRecordDay(late, new Date(2026, 10, 17), now), {
+    date: new Date(2026, 10, 17, 23, 15, 8, 123), adjusted: false,
+  });
+});
+
+test('마지막 백업 상태: 백업 전에는 전체 기록, 백업 뒤에는 새 기록만 센다', async () => {
+  reset();
+  const status = load('@/features/backup/status');
+  sqlite.prepare("DELETE FROM settings WHERE key LIKE 'last-backup-%'").run();
+  await records.createRecord({ memo: '첫 기록', photos: [], occurredAt: at });
+  assert.deepEqual(await status.loadBackupStatus(), { lastAt: null, kind: null, newRecords: 1 });
+  assert.equal(status.backupStatusLabel({ lastAt: null }), '아직 백업한 적 없어요');
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await status.markBackedUp('drive');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const saved = await status.loadBackupStatus();
+  assert.equal(saved.kind, 'drive');
+  assert.equal(saved.newRecords, 0);
+  await records.createRecord({ memo: '백업 뒤 기록', photos: [], occurredAt: at });
+  assert.equal((await status.loadBackupStatus()).newRecords, 1);
+
+  const now = new Date(2026, 10, 19, 9, 0);
+  assert.equal(status.backupStatusLabel({ lastAt: new Date(2026, 10, 19, 0, 5).toISOString() }, now), '오늘 백업했어요');
+  assert.equal(status.backupStatusLabel({ lastAt: new Date(2026, 10, 18, 23, 50).toISOString() }, now), '마지막 백업 어제');
+  assert.equal(status.backupStatusLabel({ lastAt: new Date(2026, 10, 7, 12, 0).toISOString() }, now), '마지막 백업 12일 전');
+});

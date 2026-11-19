@@ -1,3 +1,4 @@
+import { Feather } from '@react-native-vector-icons/feather';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { useRouter, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
@@ -108,7 +109,7 @@ export default function ShareScreen() {
   return <SafeAreaView style={styles.screen}>
     <Stack.Screen options={{ headerShown: false, gestureEnabled: !busy }} />
     <ScrollView contentContainerStyle={styles.content}>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={styles.back}><AppText style={styles.secondary}>‹ 돌아가기</AppText></Pressable>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={styles.back}><Feather name="chevron-left" size={15} color={theme.colors.back} accessible={false} /><AppText style={styles.secondary}>돌아가기</AppText></Pressable>
       <AppText variant="title" style={styles.title}>이 순간을 나누어요.</AppText>
       {loading ? <RecordFeedback loading /> : failed ? <RecordFeedback message="기록을 불러오지 못했어요." onRetry={retry} /> : !record || !content ? <RecordFeedback message="기록을 찾을 수 없어요." /> : <>
         <AppText style={styles.description}>공개할 내용을 선택해주세요. 장소 텍스트에도 같은 장소 선택이 적용돼요.</AppText>
@@ -120,8 +121,9 @@ export default function ShareScreen() {
         ] as const).map(([key, label, available]) => <View key={key} style={styles.option}>
           <AppText style={styles.optionLabel}>{label}{!available ? ' · 없음' : ''}</AppText>
           <Switch accessibilityLabel={label} disabled={!available || busy} value={available && options[key]} onValueChange={(value) => toggle(key, value)}
-            thumbColor={available && options[key] ? theme.colors.olive : theme.colors.switchThumbOff}
-            trackColor={{ false: theme.colors.border, true: theme.colors.switchTrackOn }} ios_backgroundColor={theme.colors.border} />
+            thumbColor={!available ? theme.colors.switchThumbDisabled : options[key] ? theme.colors.olive : theme.colors.switchThumbOff}
+            trackColor={{ false: available ? theme.colors.border : theme.colors.switchTrackDisabled, true: theme.colors.switchTrackOn }}
+            ios_backgroundColor={available ? theme.colors.border : theme.colors.switchTrackDisabled} />
         </View>)}
         {!!(record.place?.name || record.place?.address) && <View style={styles.placeActions}>
           <AppText variant="title" style={styles.placeTitle}>장소 텍스트</AppText>
@@ -156,10 +158,10 @@ export default function ShareScreen() {
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', padding: theme.spacing.lg },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  back: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   secondary: { fontSize: 13, color: theme.colors.back },
   title: { fontSize: 25, color: theme.colors.ink, marginTop: 24, marginBottom: 16 },
-  description: { fontSize: 11, lineHeight: 21, color: theme.colors.muted, marginBottom: 16 },
+  description: { fontSize: 12, lineHeight: 21, color: theme.colors.muted, marginBottom: 16 },
   preview: { borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.selection, padding: 8, borderRadius: 4, marginBottom: 16 },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 48 },
   optionLabel: { flex: 1, color: theme.colors.ink, fontSize: 13 },
