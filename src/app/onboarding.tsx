@@ -62,7 +62,7 @@ export default function OnboardingScreen() {
           <AppText style={styles.description}>사이에서 사진을 찍을 때{ '\n' }촬영 당시 위치를 함께 보관해요.</AppText>
           <View style={styles.details}>
             <AppText style={styles.detail}>촬영 위치를 주소로 바꿔 기록에 붙여요.</AppText>
-            <AppText style={styles.detail}>갤러리 사진에 지금 위치를 대신 넣지 않아요.</AppText>
+            <AppText style={styles.detail}>예전에 찍은 사진에 지금 위치를 대신 넣지 않아요.</AppText>
             <AppText style={styles.detail}>나중에 설정에서 언제든 켜고 끌 수 있어요.</AppText>
           </View>
           <AppText variant="caption" style={styles.footnote}>{Platform.OS === 'web'

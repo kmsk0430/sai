@@ -5,6 +5,7 @@ import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { CaptureLocationSetting } from '@/features/settings/CaptureLocationSetting';
 import { GalleryLocationSetting } from '@/features/settings/GalleryLocationSetting';
+import { RecentPhotoLocationSetting } from '@/features/settings/RecentPhotoLocationSetting';
 import { SettingsHeader } from '@/features/settings/SettingsHeader';
 import { SettingsMenuRow } from '@/features/settings/SettingsMenuRow';
 import { backupStatusLabel } from '@/features/backup/status';
@@ -21,6 +22,7 @@ export default function AppSettingsScreen() {
         onPress={() => router.navigate('/settings/backup')} />
       <CaptureLocationSetting />
       <GalleryLocationSetting />
+      <RecentPhotoLocationSetting />
     </ScrollView>
   </SafeAreaView>;
 }

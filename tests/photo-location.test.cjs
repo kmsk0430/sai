@@ -14,8 +14,14 @@ let watchResult;
 let watchOptions;
 let reverseResult = [];
 let geocodeCalls = 0;
+let lastKnown = null;
+let currentPosition = async () => null;
+let lastKnownOptions;
+let currentOptions;
 const locationApi = {
-  Accuracy: { High: 4 },
+  Accuracy: { Balanced: 3, High: 4 },
+  getLastKnownPositionAsync: async (options) => { lastKnownOptions = options; return lastKnown; },
+  getCurrentPositionAsync: async (options) => { currentOptions = options; return currentPosition(); },
   getForegroundPermissionsAsync: async () => permission,
   requestForegroundPermissionsAsync: async () => { permissionRequests++; return permission; },
   watchPositionAsync: async (options, callback) => { watchOptions = options; watch = callback; return watchResult ?? { remove() { removed++; } }; },
@@ -43,6 +49,7 @@ const { readPhotoCoordinates } = load('@/features/photos/metadata');
 const { configureCaptureLocation, createCaptureLocationSession } = load('@/features/photos/captureLocation');
 const { formatPhotoAddress, lookupPhotoAddress } = load('@/features/places/photoAddress');
 const { createPhotoPlaceController } = load('@/features/places/photoPlace');
+const { findRecentPhoto, readCurrentCoordinates, RECENT_PHOTO_MS } = load('@/features/photos/recentPhotoLocation');
 const { buildShareCard } = load('@/features/sharing/card');
 const photo = (id, latitude = 37.5) => ({ id, relativePath: `${id}.jpg`, coordinates: { latitude, longitude: 127 } });
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -182,6 +189,63 @@ test('늦게 시작한 구독도 닫힌 카메라에 남기지 않음', async ()
   const session = createCaptureLocationSession(); session.stop();
   request.resolve({ remove() { removed++; } }); await flush();
   assert.equal(removed, 1); watchResult = undefined;
+});
+
+test('방금 찍은 위치 없는 사진만 지금 위치 대상', () => {
+  const now = Date.parse('2026-11-20T03:00:00.000Z');
+  const at = (id, offset, coordinates) => ({ id, relativePath: `${id}.jpg`, capturedAt: new Date(now + offset).toISOString(), coordinates });
+  assert.equal(findRecentPhoto([at('a', -60_000)], now).id, 'a');
+  assert.equal(findRecentPhoto([at('a', -RECENT_PHOTO_MS)], now).id, 'a');
+  assert.equal(findRecentPhoto([at('old', -RECENT_PHOTO_MS - 1)], now), undefined);
+  assert.equal(findRecentPhoto([at('future', 5 * 60_000)], now), undefined);
+  assert.equal(findRecentPhoto([at('old', -3_600_000), at('b', -30_000)], now).id, 'b');
+  // 촬영 시각이 없거나, 함께 고른 사진에 좌표가 있으면 지금 위치를 쓰지 않는다.
+  assert.equal(findRecentPhoto([{ id: 'none', relativePath: 'none.jpg' }, { id: 'bad', relativePath: 'bad.jpg', capturedAt: 'x' }], now), undefined);
+  assert.equal(findRecentPhoto([at('a', -60_000), at('gps', -3_600_000, { latitude: 37.5, longitude: 127 })], now), undefined);
+});
+
+test('지금 위치는 자동 모드에서 권한을 묻지 않고, 최근 위치를 우선 사용', async () => {
+  permissionRequests = 0; lastKnown = null; currentOptions = undefined;
+  permission = { granted: false, canAskAgain: true };
+  assert.deepEqual(await readCurrentCoordinates(false), { status: 'permission' });
+  assert.equal(permissionRequests, 0);
+  assert.deepEqual(await readCurrentCoordinates(true), { status: 'permission' });
+  assert.equal(permissionRequests, 1);
+  permission = { granted: false, canAskAgain: false };
+  await readCurrentCoordinates(true);
+  assert.equal(permissionRequests, 1);
+
+  permission = { granted: true, canAskAgain: true };
+  lastKnown = { coords: { latitude: 37.5, longitude: 127 } };
+  assert.deepEqual(await readCurrentCoordinates(false), { status: 'found', coordinates: { latitude: 37.5, longitude: 127 } });
+  assert.equal(currentOptions, undefined);
+  assert.deepEqual(lastKnownOptions, { maxAge: 60_000, requiredAccuracy: 100 });
+
+  lastKnown = null;
+  currentPosition = async () => ({ coords: { latitude: 35.1, longitude: 129 } });
+  assert.deepEqual(await readCurrentCoordinates(false), { status: 'found', coordinates: { latitude: 35.1, longitude: 129 } });
+  assert.equal(currentOptions.mayShowUserSettingsDialog, false);
+  currentPosition = async () => ({ coords: { latitude: 0, longitude: 0 } });
+  assert.deepEqual(await readCurrentCoordinates(false), { status: 'failed' });
+  currentPosition = async () => { throw new Error('unavailable'); };
+  assert.deepEqual(await readCurrentCoordinates(false), { status: 'failed' });
+});
+
+test('장소가 정해졌거나 기준 사진이 있으면 지금 위치를 받지 않음', async () => {
+  const empty = placeController();
+  assert.equal(empty.controller.acceptsPhotoLocation(), true);
+  empty.controller.photosAdded([{ id: 'plain', relativePath: 'plain.jpg' }]);
+  assert.equal(empty.controller.acceptsPhotoLocation(), true);
+  empty.controller.photosAdded([photo('gps')]);
+  assert.equal(empty.controller.acceptsPhotoLocation(), false);
+  empty.controller.dispose();
+  const existing = placeController({ name: '카페', source: 'manual' });
+  assert.equal(existing.controller.acceptsPhotoLocation(), false);
+  existing.controller.dispose();
+  const removed = placeController();
+  removed.controller.changePlace(undefined);
+  assert.equal(removed.controller.acceptsPhotoLocation(), false);
+  removed.controller.dispose();
 });
 
 test('공유 카드에 좌표·촬영 시각 전달하지 않음', () => {

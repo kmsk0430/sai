@@ -22,7 +22,8 @@ import { PhotoAttachments } from '@/features/photos/PhotoAttachments';
 import { CameraCapture } from '@/features/photos/CameraCapture';
 import { configureCaptureLocation } from '@/features/photos/captureLocation';
 import { removeTemporaryPhoto } from '@/features/photos/storage';
-import { loadCaptureLocation } from '@/features/settings/repository';
+import { findRecentPhoto, readCurrentCoordinates } from '@/features/photos/recentPhotoLocation';
+import { loadCaptureLocation, loadRecentPhotoLocation, saveRecentPhotoLocation } from '@/features/settings/repository';
 import { usePhotoPlace } from '@/features/places/usePhotoPlace';
 import type { MomentRecord } from '@/features/records/types';
 
@@ -49,7 +50,8 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   const [camera, setCamera] = useState<{ saveLocation: boolean } | null>(null);
   const [captureNotice, setCaptureNotice] = useState('');
   const capturedFiles = useRef(new Set<string>());
-  const { place, changePlace, photosAdded, photoRemoved, pause: pauseAddress, retry: retryAddress, canRetry, notice: addressNotice, looking } = usePhotoPlace(record?.place);
+  const removedPhotos = useRef(new Set<string>());
+  const { place, changePlace, photosAdded, photoRemoved, acceptsPhotoLocation, pause: pauseAddress, retry: retryAddress, canRetry, notice: addressNotice, looking } = usePhotoPlace(record?.place);
   const displayedAt = manualAt ?? record?.occurredAt ?? startedAt.toISOString();
   const displayDate = new Date(displayedAt);
   const hasChanges = JSON.stringify(place) !== JSON.stringify(record?.place) || (manualAt !== null && displayedAt !== (record?.occurredAt ?? startedAt.toISOString())) || memo !== (record?.memo ?? '') || photos.map((photo) => photo.id).join(',') !== (record?.photos ?? []).map((photo) => photo.id).join(',');
@@ -104,13 +106,38 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
       const { photos: picked, suggestLocationSetting } = await pickPhotos(photos.length);
       setPhotos((current) => [...current, ...picked].slice(0, MAX_RECORD_PHOTOS));
       photosAdded(picked);
-      setCaptureNotice(suggestLocationSetting ? '갤러리 사진의 위치는 설정 → 앱 설정 → 갤러리 사진 위치 읽기에서 켤 수 있어요.' : '');
+      const settingHint = suggestLocationSetting ? '갤러리 사진의 위치는 설정 → 앱 설정 → 갤러리 사진 위치 읽기에서 켤 수 있어요.' : '';
+      setCaptureNotice(settingHint);
+      // 위치 없는 사진이 방금 찍은 것이면 지금 위치를 남길 수 있다. 이미 장소가 정해진 기록에는 묻지 않는다.
+      const recent = Platform.OS !== 'web' && acceptsPhotoLocation() ? findRecentPhoto(picked) : undefined;
+      const mode = recent ? await loadRecentPhotoLocation().catch(() => 'off' as const) : 'off';
+      if (recent && mode === 'auto') void attachCurrentLocation(recent, false);
+      else if (recent && mode === 'ask') showDialog('지금 위치를 장소로 남길까요?', '방금 찍은 사진인데 사진에 위치 정보가 없어요. 지금 계신 곳의 주소를 대신 남길 수 있어요.', [
+        { text: '지금 위치 남기기', onPress: () => void attachCurrentLocation(recent, true) },
+        { text: '앞으로 묻지 않고 남기기', onPress: () => { void saveRecentPhotoLocation('auto').catch(() => {}); void attachCurrentLocation(recent, true); } },
+        { text: '남기지 않기', style: 'cancel' },
+      ]);
     } catch {
       setError('사진을 가져오지 못했어요. 글은 그대로 남아 있으니 다시 시도해주세요.');
     } finally {
       pickingRef.current = false;
       setPicking(false);
     }
+  }
+
+  /** 위치 확인은 몇 초 걸릴 수 있어 저장을 막지 않는다. 그사이 사진이 빠졌거나 장소가 정해졌으면 붙이지 않는다. */
+  async function attachCurrentLocation(photo: PhotoInput, askPermission: boolean) {
+    setCaptureNotice('지금 위치를 확인하고 있어요. 기다리지 않고 저장해도 괜찮아요.');
+    const result = await readCurrentCoordinates(askPermission);
+    if (savingRef.current || removedPhotos.current.has(photo.id) || !acceptsPhotoLocation()) { setCaptureNotice(''); return; }
+    if (result.status !== 'found') {
+      setCaptureNotice(result.status === 'permission' ? '위치 권한이 없어 지금 위치를 남기지 못했어요. 장소는 직접 입력할 수 있어요.' : '지금 위치를 확인하지 못했어요. 장소는 직접 입력할 수 있어요.');
+      return;
+    }
+    const located = { ...photo, coordinates: result.coordinates };
+    setPhotos((current) => current.map((item) => item.id === photo.id ? located : item));
+    photosAdded([located]);
+    setCaptureNotice('방금 찍은 사진이라 지금 위치를 함께 남겼어요. 장소는 바꾸거나 지울 수 있어요.');
   }
 
   async function openCamera() {
@@ -165,6 +192,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
     if (savingRef.current || pickingRef.current) return;
     setPhotos((current) => current.filter((photo) => photo.id !== id));
     photoRemoved(id);
+    removedPhotos.current.add(id);
     const photo = photos.find((item) => item.id === id);
     if (photo?.sourceUri && capturedFiles.current.has(photo.sourceUri)) {
       removeTemporaryPhoto(photo.sourceUri); capturedFiles.current.delete(photo.sourceUri);

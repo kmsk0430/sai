@@ -50,6 +50,8 @@ export function createPhotoPlaceController(initialPlace: RecordPlace | undefined
       if (!manual) place = undefined;
       publish();
     },
+    /** 사진 좌표를 새 장소 기준으로 받을 수 있는 상태인지. 직접 정한 장소나 이미 고정된 사진이 있으면 받지 않는다. */
+    acceptsPhotoLocation() { return !manual && !pinned && !place && !disposed; },
     changePlace(next: RecordPlace | undefined) { cancel(); manual = true; place = next; notice = ''; publish(); },
     pause() { cancel(); publish(); },
     retry() { if (!place && !looking) void resolve(true); },

@@ -42,7 +42,7 @@ export function CaptureLocationSetting() {
         trackColor={{ false: theme.colors.border, true: theme.colors.switchTrackOn }} thumbColor={loading || saving ? theme.colors.switchThumbDisabled : enabled ? theme.colors.olive : theme.colors.switchThumbOff}
         ios_backgroundColor={theme.colors.border} />
     </View>
-    <AppText variant="caption" style={styles.description}>사이에서 사진을 찍을 때만 촬영 위치를 함께 보관해요. 갤러리 사진에 지금 위치를 대신 넣지 않아요. 처음 실행할 때 선택하고 여기서 언제든 바꿀 수 있어요.</AppText>
+    <AppText variant="caption" style={styles.description}>사이에서 사진을 찍을 때 촬영 위치를 함께 보관해요. 처음 실행할 때 선택하고 여기서 언제든 바꿀 수 있어요.</AppText>
     {(loading || saving) && <ActivityIndicator color={theme.colors.olive} accessibilityLabel="촬영 위치 설정 처리 중" />}
     {!!notice && <AppText accessibilityLiveRegion="polite" variant="caption" style={styles.notice}>{notice}</AppText>}
   </View>;

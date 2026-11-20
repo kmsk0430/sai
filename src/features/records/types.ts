@@ -16,7 +16,7 @@ export interface RecordPhoto {
   width?: number;
   height?: number;
   capturedAt?: string;
-  /** 사진 메타데이터 또는 앱 내 촬영 당시의 좌표. 갤러리 사진에 현재 위치를 대신 넣지 않는다. */
+  /** 사진 메타데이터 또는 앱 내 촬영 당시의 좌표. 방금 찍은 갤러리 사진에만 사용자의 선택에 따라 추가 당시 위치를 넣는다. */
   coordinates?: { latitude: number; longitude: number };
 }
 

@@ -359,10 +359,14 @@ test('기록 복원은 첫 안내 완료 상태와 촬영 위치 설정을 덮�
   await onboarding.completeOnboarding(false);
   await settings.saveCaptureLocation(true);
   await settings.saveThemeMode('dark');
+  assert.equal(await settings.loadRecentPhotoLocation(), 'ask');
+  await assert.rejects(settings.saveRecentPhotoLocation('on'));
+  await settings.saveRecentPhotoLocation('auto');
   await backup.restoreBackup(prepared, noop);
   assert.equal(await onboarding.hasCompletedOnboarding(), true);
   assert.equal(await settings.loadCaptureLocation(), true);
   assert.equal(await settings.loadThemeMode(), 'dark');
+  assert.equal(await settings.loadRecentPhotoLocation(), 'auto');
 });
 
 test('화면 모드 기본값·저장·잘못된 값 복구와 시스템 변경 해석', async () => {

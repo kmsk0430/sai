@@ -5,6 +5,7 @@ import { isThemeMode, type ThemeMode } from '@/constants/theme';
 const TYPOGRAPHY_KEY = 'typography-preset';
 const CAPTURE_LOCATION_KEY = 'capture-location';
 const GALLERY_LOCATION_KEY = 'gallery-photo-location';
+const RECENT_PHOTO_LOCATION_KEY = 'recent-photo-location';
 const THEME_MODE_KEY = 'appearance-mode';
 const legacyTypography: Record<string, TypographyId> = {
   A: 'pretendard', B: 'gowun-batang', C: 'gowun-dodum',
@@ -60,6 +61,28 @@ export async function saveGalleryLocation(enabled: boolean) {
   const database = await getDatabase();
   await database.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     GALLERY_LOCATION_KEY, enabled ? 'on' : 'off');
+}
+
+export const recentPhotoLocationModes = ['ask', 'auto', 'off'] as const;
+export type RecentPhotoLocationMode = typeof recentPhotoLocationModes[number];
+export const DEFAULT_RECENT_PHOTO_LOCATION: RecentPhotoLocationMode = 'ask';
+
+export function isRecentPhotoLocationMode(value: unknown): value is RecentPhotoLocationMode {
+  return recentPhotoLocationModes.includes(value as RecentPhotoLocationMode);
+}
+
+/** 방금 찍은 위치 없는 갤러리 사진에 지금 위치를 남길지. 기본은 매번 묻기다. */
+export async function loadRecentPhotoLocation(): Promise<RecentPhotoLocationMode> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', RECENT_PHOTO_LOCATION_KEY);
+  return isRecentPhotoLocationMode(row?.value) ? row.value : DEFAULT_RECENT_PHOTO_LOCATION;
+}
+
+export async function saveRecentPhotoLocation(value: RecentPhotoLocationMode) {
+  if (!isRecentPhotoLocationMode(value)) throw new Error('지원하지 않는 설정이에요.');
+  const database = await getDatabase();
+  await database.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    RECENT_PHOTO_LOCATION_KEY, value);
 }
 
 export async function loadThemeMode(): Promise<ThemeMode> {
