@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import { downloadAsync, uploadAsync } from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { BACKUP_LIMITS } from '@/features/backup/manifest';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 
 const driveScope = 'https://www.googleapis.com/auth/drive.file';
 const filesUrl = 'https://www.googleapis.com/drive/v3/files';
@@ -25,12 +26,12 @@ export async function connectDrive() {
   let response = await GoogleSignin.signInSilently();
   if (response.type !== 'success') {
     if (Platform.OS === 'android') await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-    const interactive = await GoogleSignin.signIn();
+    const interactive = await withExternalFlow(() => GoogleSignin.signIn());
     if (!isSuccessResponse(interactive)) return null;
     response = interactive;
   }
   if (!response.data.scopes.includes(driveScope)) {
-    const granted = await GoogleSignin.addScopes({ scopes: [driveScope] });
+    const granted = await withExternalFlow(() => GoogleSignin.addScopes({ scopes: [driveScope] }));
     if (!granted || !isSuccessResponse(granted) || !granted.data.scopes.includes(driveScope)) return null;
   }
   const { accessToken } = await GoogleSignin.getTokens();

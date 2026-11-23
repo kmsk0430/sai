@@ -1,11 +1,12 @@
 import * as Location from 'expo-location';
 import { readPhotoCoordinates, type PhotoCoordinates } from '@/features/photos/metadata';
 import { saveCaptureLocation } from '@/features/settings/repository';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 
 /** 권한 요청은 첫 안내·설정에서 켜거나, 켜 둔 상태로 촬영에 진입할 때만 한다. */
 export async function requestCaptureLocationPermission(): Promise<boolean> {
   let permission = await Location.getForegroundPermissionsAsync();
-  if (!permission.granted && permission.canAskAgain) permission = await Location.requestForegroundPermissionsAsync();
+  if (!permission.granted && permission.canAskAgain) permission = await withExternalFlow(() => Location.requestForegroundPermissionsAsync());
   return permission.granted;
 }
 

@@ -2,6 +2,7 @@ import { launchImageLibraryAsync, type ImagePickerOptions } from 'expo-image-pic
 import { MAX_RECORD_PHOTOS, type PhotoInput } from '@/features/photos/types';
 import { makePhotoInput } from '@/features/photos/input';
 import { isGalleryLocationActive, supportsGalleryLocation } from '@/features/photos/galleryLocation';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 
 export interface PickedPhotos {
   photos: PhotoInput[];
@@ -20,7 +21,7 @@ export async function pickPhotos(currentCount: number): Promise<PickedPhotos> {
     orderedSelection: true, quality: 1, exif: true, originalLocation: readOriginalLocation,
   };
   // 사진 목록을 직접 조회하지 않고 기본 선택창에서 사용자가 고른 사진만 처리한다.
-  const result = await launchImageLibraryAsync(options);
+  const result = await withExternalFlow(() => launchImageLibraryAsync(options));
   if (result.canceled) return { photos: [], suggestLocationSetting: false };
   // 선택기가 준 좌표, 또는 설정을 켰을 때 원본에서 읽은 좌표만 사용한다.
   const photos = result.assets.slice(0, remaining).map(makePhotoInput);

@@ -7,6 +7,7 @@ import { TypographyProvider } from '@/features/settings/TypographyProvider';
 import { AppThemeProvider, useTheme } from '@/features/appearance/ThemeProvider';
 import { OnboardingProvider, useOnboarding } from '@/features/onboarding/OnboardingProvider';
 import { PlaceMemoryEvents } from '@/features/memories/PlaceMemoryEvents';
+import { LockProvider } from '@/features/lock/LockProvider';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -16,7 +17,7 @@ export default function RootLayout() {
       <AppThemeProvider>
       <TypographyProvider>
         <OnboardingProvider>
-          <DialogProvider><AppNavigator /></DialogProvider>
+          <DialogProvider><LockProvider><AppNavigator /></LockProvider></DialogProvider>
         </OnboardingProvider>
       </TypographyProvider>
       </AppThemeProvider>
@@ -49,6 +50,7 @@ function AppNavigator() {
       <Stack.Screen name="settings/app" />
       <Stack.Screen name="records/[id]/photo" />
       <Stack.Screen name="settings/backup" />
+      <Stack.Screen name="settings/lock" />
       <Stack.Screen name="settings/font-licenses" />
     </Stack.Protected>
     </Stack>

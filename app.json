@@ -42,6 +42,8 @@
         }
       ],
       "expo-sqlite",
+      "expo-secure-store",
+      ["expo-local-authentication", { "faceIDPermission": "얼굴 인식으로 사이의 잠금을 풀기 위해 Face ID를 사용해요." }],
       [
         "expo-image-picker",
         {

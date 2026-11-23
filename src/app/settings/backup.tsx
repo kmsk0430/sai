@@ -12,6 +12,7 @@ import { SettingsLayout } from '@/features/settings/SettingsLayout';
 import { createBackup, discardBackup, inspectBackupFile, prepareBackup, restoreBackup, type PreparedBackup } from '@/features/backup/repository';
 
 import { markBackedUp } from '@/features/backup/status';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 import { useBackupStatus } from '@/features/backup/useBackupStatus';
 import { connectDrive, disconnectDrive, downloadDriveBackup, driveBackupAvailable, listDriveBackups, removeCachedDriveFile, uploadDriveBackup, type DriveBackup } from '@/features/backup/drive';
 
@@ -64,7 +65,7 @@ export default function BackupScreen() {
       const file = await createBackup(setProgress);
       setProgress('백업 파일을 저장할 곳을 선택해주세요.');
       // 수신 앱이 읽을 시간을 보장하기 위해 공유 직후 지우지 않고 하루 뒤 정리한다.
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive', dialogTitle: '사이 백업 저장하기' });
+      await withExternalFlow(() => Sharing.shareAsync(file.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive', dialogTitle: '사이 백업 저장하기' }));
       // Android 공유창은 저장 여부를 알려주지 않는다. 파일을 만들어 내보낸 시각으로 기록한다.
       await markBackedUp('file').then(refreshStatus).catch(() => {});
       setMessage('공유창을 닫았어요. 선택한 앱에 백업 파일이 저장됐는지 확인해주세요. 취소했다면 다시 내보낼 수 있어요.');

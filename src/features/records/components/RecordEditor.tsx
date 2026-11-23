@@ -26,6 +26,7 @@ import { findRecentPhoto, readCurrentCoordinates } from '@/features/photos/recen
 import { loadCaptureLocation, loadRecentPhotoLocation, saveRecentPhotoLocation } from '@/features/settings/repository';
 import { usePhotoPlace } from '@/features/places/usePhotoPlace';
 import type { MomentRecord } from '@/features/records/types';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 
 export function RecordEditor({ record }: { record?: MomentRecord }) {
   const showDialog = useDialog();
@@ -147,7 +148,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
     let opened = false;
     try {
       let permission = await Camera.getCameraPermissionsAsync();
-      if (!permission.granted && permission.canAskAgain) permission = await Camera.requestCameraPermissionsAsync();
+      if (!permission.granted && permission.canAskAgain) permission = await withExternalFlow(() => Camera.requestCameraPermissionsAsync());
       if (!permission.granted) {
         setError('촬영하려면 카메라 권한이 필요해요. 갤러리에서 사진을 추가할 수도 있어요.');
         if (!permission.canAskAgain) showDialog('카메라 권한을 허용해주세요', '휴대폰의 앱 설정에서 카메라 권한을 켠 뒤 다시 촬영해주세요.', [

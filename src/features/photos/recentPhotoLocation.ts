@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { readPhotoCoordinates, type PhotoCoordinates } from '@/features/photos/metadata';
 import type { RecordPhoto } from '@/features/records/types';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 
 /**
  * 카메라의 위치 태그가 꺼져 있으면 갤러리 사진에 좌표가 없다. 방금 찍은 사진이라면 아직 그 자리에
@@ -29,7 +30,7 @@ export async function readCurrentCoordinates(askPermission: boolean): Promise<Cu
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     let permission = await Location.getForegroundPermissionsAsync();
-    if (!permission.granted && askPermission && permission.canAskAgain) permission = await Location.requestForegroundPermissionsAsync();
+    if (!permission.granted && askPermission && permission.canAskAgain) permission = await withExternalFlow(() => Location.requestForegroundPermissionsAsync());
     if (!permission.granted) return { status: 'permission' };
     // 주소 수준이면 충분하므로 최근에 받은 위치가 있으면 그대로 쓰고, 없을 때만 새로 요청한다.
     const position = await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 100 })

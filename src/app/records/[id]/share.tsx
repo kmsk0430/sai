@@ -19,6 +19,7 @@ import { buildShareCard, hasCardContent, type CardOptions } from '@/features/sha
 import { buildPlaceShareText } from '@/features/sharing/placeText';
 import { ShareCard, type CardSize } from '@/features/sharing/ShareCard';
 import { cleanupShareCards, keepShareCard, removeShareCard } from '@/features/sharing/files';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 
 export default function ShareScreen() {
   const router = useRouter();
@@ -73,7 +74,7 @@ export default function ShareScreen() {
       cleanupShareCards();
       captured = await captureRef(cardRef, { format: 'png', result: 'tmpfile', width: 1080, height: Math.round(1080 * cardSizeRef.current.height / cardSizeRef.current.width) });
       file = await keepShareCard(captured);
-      await Sharing.shareAsync(file.uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '이 순간 공유하기' });
+      await withExternalFlow(() => Sharing.shareAsync(file!.uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '이 순간 공유하기' }));
       // 공유창 종료와 수신 앱의 파일 읽기 완료는 다를 수 있어 성공·취소 캐시는 24시간 뒤 정리한다.
     } catch {
       if (file) removeShareCard(file);
@@ -97,7 +98,7 @@ export default function ShareScreen() {
           ? { message: '장소 정보를 복사했어요.' }
           : { message: '장소 정보를 복사하지 못했어요.', error: true });
       } else {
-        await Share.share({ message: placeText.message }, { dialogTitle: '장소 정보 공유하기' });
+        await withExternalFlow(() => Share.share({ message: placeText.message }, { dialogTitle: '장소 정보 공유하기' }));
       }
     } catch {
       setPlaceFeedback({ message: action === 'copy' ? '장소 정보를 복사하지 못했어요.' : '공유창을 열지 못했어요.', error: true });

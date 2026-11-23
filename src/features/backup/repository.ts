@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { getDocumentAsync } from 'expo-document-picker';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 import { getDatabase } from '@/lib/database';
 import { withRecordStorageLock } from '@/features/records/repository';
 import { BACKUP_FORMAT_VERSION, type MomentRecord } from '@/features/records/types';
@@ -102,7 +103,7 @@ async function verifyPhotos(directory: Directory, manifest: BackupManifest, prog
 }
 
 export async function prepareBackup(progress: BackupProgress): Promise<PreparedBackup | null> {
-  const result = await getDocumentAsync({ type: '*/*', multiple: false, copyToCacheDirectory: true });
+  const result = await withExternalFlow(() => getDocumentAsync({ type: '*/*', multiple: false, copyToCacheDirectory: true }));
   if (result.canceled) return null;
   const source = new File(result.assets[0].uri);
   try { return await inspectBackupFile(source, progress); }

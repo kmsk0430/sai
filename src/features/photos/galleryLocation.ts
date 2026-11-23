@@ -1,5 +1,6 @@
 import { Linking, PermissionsAndroid, Platform } from 'react-native';
 import { loadGalleryLocation, saveGalleryLocation } from '@/features/settings/repository';
+import { withExternalFlow } from '@/features/lock/externalFlow';
 
 /**
  * Android 10 이상의 사진 선택창은 고른 사진의 GPS를 지우고 넘겨준다. 사진 전체 접근과 미디어 위치
@@ -44,7 +45,7 @@ export async function setGalleryLocationEnabled(enabled: boolean): Promise<Galle
  * 그때는 blocked로 알려 휴대폰 설정으로 안내하게 한다.
  */
 export async function requestGalleryAccess(): Promise<{ access: GalleryAccess; blocked: boolean }> {
-  const result = await PermissionsAndroid.requestMultiple([readPermission(), PERMISSIONS.ACCESS_MEDIA_LOCATION]);
+  const result = await withExternalFlow(() => PermissionsAndroid.requestMultiple([readPermission(), PERMISSIONS.ACCESS_MEDIA_LOCATION]));
   const access = await getGalleryAccess();
   return { access, blocked: access === 'none' && Object.values(result).includes(PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) };
 }
