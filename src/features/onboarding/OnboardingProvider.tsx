@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { StartupStatus } from '@/components/StartupStatus';
 import { completeOnboarding, hasCompletedOnboarding } from '@/features/onboarding/repository';
 
-interface OnboardingContextValue { completed: boolean; finish: (enableLocation: boolean) => Promise<void> }
+interface OnboardingContextValue { completed: boolean; finish: (enableLocation: boolean, galleryLocation?: boolean) => Promise<void> }
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
 
 export function OnboardingProvider({ children }: { children: ReactNode }) {
@@ -18,11 +18,11 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [attempt]);
 
-  async function finish(enableLocation: boolean) {
+  async function finish(enableLocation: boolean, galleryLocation?: boolean) {
     if (finishing.current) return;
     finishing.current = true;
     try {
-      await completeOnboarding(enableLocation);
+      await completeOnboarding(enableLocation, galleryLocation);
       setCompleted(true);
     } finally { finishing.current = false; }
   }
