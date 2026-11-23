@@ -11,8 +11,10 @@ import { createCaptureLocationSession } from '@/features/photos/captureLocation'
 import { removeTemporaryPhoto } from '@/features/photos/storage';
 import type { PhotoInput } from '@/features/photos/types';
 
-export function CameraCapture({ saveLocation, onCapture, onCancel }: {
+export function CameraCapture({ saveLocation, saveToGallery, onCapture, onCancel }: {
   saveLocation: boolean;
+  /** 갤러리에도 남길 사진이면 그 시점에 아는 위치를 사진 파일에 함께 넣는다. */
+  saveToGallery: boolean;
   onCapture: (photo: PhotoInput) => void;
   onCancel: () => void;
 }) {
@@ -53,7 +55,11 @@ export function CameraCapture({ saveLocation, onCapture, onCancel }: {
     const coordinates = location.current?.read(shutterAt);
     let uri: string | undefined;
     try {
-      const picture = await camera.current.takePictureAsync({ quality: 0.9, exif: false });
+      // 갤러리에서 다시 봐도 장소를 알 수 있게 한다. 위치를 아직 못 받았으면 셔터를 늦추지 않고 위치 없이 찍는다.
+      const known = saveToGallery ? location.current?.latest(shutterAt) : undefined;
+      const picture = await camera.current.takePictureAsync(known
+        ? { quality: 0.9, exif: true, additionalExif: { GPSLatitude: known.latitude, GPSLongitude: known.longitude } }
+        : { quality: 0.9, exif: false });
       uri = picture.uri;
       const point = await coordinates;
       if (!mounted.current || !activeRef.current) { removeTemporaryPhoto(uri); return; }
@@ -79,7 +85,7 @@ export function CameraCapture({ saveLocation, onCapture, onCancel }: {
           onCameraReady={() => setReady(true)} onMountError={() => { setReady(false); setError('카메라를 준비하지 못했어요. 닫은 뒤 다시 시도해주세요.'); }} />}
       </View>
       <View style={styles.footer}>
-        <AppText variant="caption" style={styles.hint}>{saveLocation ? '촬영 당시 위치도 함께 남겨요.' : '위치 없이 사진만 남겨요.'}</AppText>
+        <AppText variant="caption" style={styles.hint}>{saveLocation ? '촬영 당시 위치도 함께 남겨요.' : '위치 없이 사진만 남겨요.'}{saveToGallery ? ' 갤러리에도 저장해요.' : ''}</AppText>
         {!!error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
         <View style={styles.controls}>
           <View style={styles.spacer} />

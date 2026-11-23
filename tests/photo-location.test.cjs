@@ -184,6 +184,17 @@ test('오래되거나 촬영 후 늦은 위치는 제외하고 취소 시 대기
   assert.equal(await pending, undefined);
 });
 
+test('사진 파일에 넣을 위치는 기다리지 않고 그 시점에 아는 값만 사용', async () => {
+  watch = undefined;
+  const session = createCaptureLocationSession(); await flush();
+  assert.equal(session.latest(10_000), undefined);
+  watch({ timestamp: 9000, coords: { latitude: 37.5, longitude: 127 } });
+  assert.deepEqual(session.latest(10_000), { latitude: 37.5, longitude: 127 });
+  assert.equal(session.latest(40_000), undefined);
+  session.stop();
+  assert.equal(session.latest(10_000), undefined);
+});
+
 test('늦게 시작한 구독도 닫힌 카메라에 남기지 않음', async () => {
   const request = deferred(); watchResult = request.promise; removed = 0;
   const session = createCaptureLocationSession(); session.stop();

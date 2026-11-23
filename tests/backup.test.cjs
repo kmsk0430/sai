@@ -341,6 +341,31 @@ test('첫 안내 위치 허용·거절·이미 허용된 권한·권한 서비�
   }
 });
 
+test('첫 안내의 갤러리 사진 위치 선택은 함께 저장하고, 넘기지 않으면 기존 선택 유지', async () => {
+  reset();
+  assert.equal(await settings.loadGalleryLocation(), false);
+  await onboarding.completeOnboarding(false, true);
+  assert.equal(await settings.loadGalleryLocation(), true);
+  assert.equal(await settings.loadCaptureLocation(), false);
+  await onboarding.completeOnboarding(false);
+  assert.equal(await settings.loadGalleryLocation(), true);
+  await onboarding.completeOnboarding(false, false);
+  assert.equal(await settings.loadGalleryLocation(), false);
+  reset(); failOnboardingWrite = true;
+  await assert.rejects(onboarding.completeOnboarding(false, true));
+  assert.equal(await settings.loadGalleryLocation(), false);
+  failOnboardingWrite = false;
+});
+
+test('촬영 사진의 갤러리 저장은 기본 켜짐이고 선택을 보존', async () => {
+  reset();
+  assert.equal(await settings.loadCameraGallerySave(), true);
+  await settings.saveCameraGallerySave(false);
+  assert.equal(await settings.loadCameraGallerySave(), false);
+  await settings.saveCameraGallerySave(true);
+  assert.equal(await settings.loadCameraGallerySave(), true);
+});
+
 test('첫 안내 저장 실패 시 두 설정을 함께 롤백하고 재시도 가능', async () => {
   reset(); await settings.saveCaptureLocation(true);
   failOnboardingWrite = true;

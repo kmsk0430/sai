@@ -71,6 +71,11 @@ export function GalleryLocationSetting() {
     ]);
   }
 
+  // 다른 앱의 설정은 사이가 대신 켤 수 없어 방법만 알려준다. 메뉴 이름은 제조사마다 조금씩 다르다.
+  function explainCameraTag() {
+    showDialog('카메라에서 위치 태그 켜기', '1. 휴대폰의 카메라 앱을 열어요.\n2. 카메라 설정(톱니바퀴)으로 들어가요.\n3. 위치 태그를 켜요. 기종에 따라 위치 저장이나 위치 정보로 표시돼요.\n\n켠 뒤에 찍은 사진부터 위치가 남아요. 다른 카메라 앱을 쓴다면 그 앱에서도 따로 켜야 해요.');
+  }
+
   function change(value: boolean) {
     void run(async () => {
       if (!value) { setAccess(await setGalleryLocationEnabled(false)); setEnabled(false); return; }
@@ -89,6 +94,9 @@ export function GalleryLocationSetting() {
   return <View style={styles.section}>
     <SettingSwitch label="갤러리 사진 위치 읽기" description="갤러리에서 고른 사진에 촬영 위치가 있으면 주소를 함께 남겨요. 사진 접근을 모두 허용해야 하며, 사이는 고른 사진의 위치만 읽고 다른 사진은 열지 않아요."
       value={active} busy={loading || saving} onValueChange={change} />
+    <Pressable accessibilityRole="button" onPress={explainCameraTag} style={styles.guide}>
+      <AppText variant="caption" style={styles.guideLabel}>사진에 위치가 안 남는다면 · 카메라 위치 태그 켜는 방법</AppText>
+    </Pressable>
     {(loading || saving) && <ActivityIndicator color={theme.colors.olive} accessibilityLabel="사진 위치 설정 처리 중" />}
     {blocked && <>
       <AppText accessibilityLiveRegion="polite" variant="caption" style={styles.notice}>{access === 'limited'
@@ -105,6 +113,8 @@ export function GalleryLocationSetting() {
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   section: { borderBottomWidth: 1, borderColor: theme.colors.border, paddingVertical: theme.spacing.md, gap: theme.spacing.xs },
   notice: { color: theme.colors.error, lineHeight: 23 },
+  guide: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  guideLabel: { color: theme.colors.olive, textDecorationLine: 'underline' },
   button: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.actionBorder, borderRadius: theme.radius.button, paddingHorizontal: theme.spacing.md, marginTop: theme.spacing.xs },
   buttonLabel: { color: theme.colors.olive, fontSize: 13 },
 });

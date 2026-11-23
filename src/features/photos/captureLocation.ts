@@ -39,6 +39,8 @@ export function createCaptureLocationSession() {
   }
 
   return {
+    /** 기다리지 않고 지금 알고 있는 위치만 돌려준다. 촬영 전에 사진 파일에 넣을 좌표를 정할 때 쓴다. */
+    latest: coordinatesAt,
     async read(shutterAt: number): Promise<PhotoCoordinates | undefined> {
       const known = coordinatesAt(shutterAt);
       if (known || stopped) return known;

@@ -23,12 +23,13 @@ import { CameraCapture } from '@/features/photos/CameraCapture';
 import { configureCaptureLocation } from '@/features/photos/captureLocation';
 import { removeTemporaryPhoto } from '@/features/photos/storage';
 import { findRecentPhoto, readCurrentCoordinates } from '@/features/photos/recentPhotoLocation';
-import { loadCaptureLocation, loadRecentPhotoLocation, saveRecentPhotoLocation } from '@/features/settings/repository';
+import { saveCapturedPhoto, supportsGallerySave } from '@/features/photos/gallerySave';
+import { loadCameraGallerySave, loadCaptureLocation, loadRecentPhotoLocation, saveRecentPhotoLocation } from '@/features/settings/repository';
 import { usePhotoPlace } from '@/features/places/usePhotoPlace';
 import type { MomentRecord } from '@/features/records/types';
 import { withExternalFlow } from '@/features/lock/externalFlow';
 
-export function RecordEditor({ record }: { record?: MomentRecord }) {
+export function RecordEditor({ record, startWithCamera = false }: { record?: MomentRecord; startWithCamera?: boolean }) {
   const showDialog = useDialog();
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
@@ -48,7 +49,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   const [dateError, setDateError] = useState('');
   const [dateAdjusted, setDateAdjusted] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [camera, setCamera] = useState<{ saveLocation: boolean } | null>(null);
+  const [camera, setCamera] = useState<{ saveLocation: boolean; saveToGallery: boolean } | null>(null);
   const [captureNotice, setCaptureNotice] = useState('');
   const capturedFiles = useRef(new Set<string>());
   const removedPhotos = useRef(new Set<string>());
@@ -107,7 +108,8 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
       const { photos: picked, suggestLocationSetting } = await pickPhotos(photos.length);
       setPhotos((current) => [...current, ...picked].slice(0, MAX_RECORD_PHOTOS));
       photosAdded(picked);
-      const settingHint = suggestLocationSetting ? '갤러리 사진의 위치는 설정 → 앱 설정 → 갤러리 사진 위치 읽기에서 켤 수 있어요.' : '';
+      const settingHint = suggestLocationSetting ? '갤러리 사진의 위치는 설정 → 앱 설정 → 갤러리 사진 위치 읽기에서 켤 수 있어요.'
+        : picked.length && !picked.some((photo) => photo.coordinates) && acceptsPhotoLocation() ? '이 사진에는 위치 정보가 없어요. 사이에서 촬영하면 장소가 함께 남아요.' : '';
       setCaptureNotice(settingHint);
       // 위치 없는 사진이 방금 찍은 것이면 지금 위치를 남길 수 있다. 이미 장소가 정해진 기록에는 묻지 않는다.
       const recent = Platform.OS !== 'web' && acceptsPhotoLocation() ? findRecentPhoto(picked) : undefined;
@@ -166,10 +168,19 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
           if (!saveLocation) setCaptureNotice('위치 권한이 없어 사진만 촬영해요. 위치 저장은 설정에서 다시 켤 수 있어요.');
         } catch { setCaptureNotice('위치를 준비하지 못해 사진만 촬영해요.'); }
       }
-      setCamera({ saveLocation }); opened = true;
+      const saveToGallery = supportsGallerySave && await loadCameraGallerySave().catch(() => false);
+      setCamera({ saveLocation, saveToGallery }); opened = true;
     } catch { setError('카메라를 준비하지 못했어요. 다시 시도하거나 갤러리에서 추가해주세요.'); }
     finally { if (!opened) { pickingRef.current = false; setPicking(false); } }
   }
+
+  // 홈의 바로 촬영으로 들어온 경우 화면이 뜨자마자 카메라를 연다. 권한 확인이 비동기라 첫 렌더링 뒤에 시작한다.
+  const cameraStarted = useRef(false);
+  useEffect(() => {
+    if (!startWithCamera || cameraStarted.current) return;
+    cameraStarted.current = true;
+    void openCamera();
+  });
 
   function closeCamera() {
     setCamera(null); pickingRef.current = false; setPicking(false);
@@ -180,6 +191,10 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
     setPhotos((current) => [...current, photo].slice(0, MAX_RECORD_PHOTOS));
     photosAdded([photo]);
     if (camera?.saveLocation && !photo.coordinates) setCaptureNotice('촬영 위치를 받지 못해 사진만 추가했어요. 장소는 직접 입력할 수 있어요.');
+    // 기록을 저장하지 않고 나가도 찍은 사진은 갤러리에 남는다. 실패는 기록 작성을 막지 않고 알리기만 한다.
+    if (camera?.saveToGallery && photo.sourceUri) void saveCapturedPhoto(photo.sourceUri).then((saved) => {
+      if (!saved) setCaptureNotice('사진을 갤러리에 저장하지 못했어요. 기록에는 그대로 추가됐어요.');
+    });
     closeCamera();
   }
 
@@ -214,7 +229,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
 
   return (
     <Screen>
-      {camera && <CameraCapture saveLocation={camera.saveLocation} onCapture={photoCaptured} onCancel={closeCamera} />}
+      {camera && <CameraCapture saveLocation={camera.saveLocation} saveToGallery={camera.saveToGallery} onCapture={photoCaptured} onCancel={closeCamera} />}
       {editingPlace && <PlaceForm place={place} onCancel={() => setEditingPlace(false)} onApply={(next) => { changePlace(next); setEditingPlace(false); setError(''); }} />}
       <Stack.Screen options={{ headerShown: false, gestureEnabled: !busy }} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>

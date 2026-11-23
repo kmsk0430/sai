@@ -6,6 +6,7 @@ const TYPOGRAPHY_KEY = 'typography-preset';
 const CAPTURE_LOCATION_KEY = 'capture-location';
 const GALLERY_LOCATION_KEY = 'gallery-photo-location';
 const RECENT_PHOTO_LOCATION_KEY = 'recent-photo-location';
+const CAMERA_GALLERY_SAVE_KEY = 'camera-gallery-save';
 const THEME_MODE_KEY = 'appearance-mode';
 const legacyTypography: Record<string, TypographyId> = {
   A: 'pretendard', B: 'gowun-batang', C: 'gowun-dodum',
@@ -61,6 +62,19 @@ export async function saveGalleryLocation(enabled: boolean) {
   const database = await getDatabase();
   await database.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     GALLERY_LOCATION_KEY, enabled ? 'on' : 'off');
+}
+
+/** 사이에서 찍은 사진을 휴대폰 갤러리에도 저장할지. 기본은 켜짐이다. */
+export async function loadCameraGallerySave(): Promise<boolean> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', CAMERA_GALLERY_SAVE_KEY);
+  return row?.value !== 'off';
+}
+
+export async function saveCameraGallerySave(enabled: boolean) {
+  const database = await getDatabase();
+  await database.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    CAMERA_GALLERY_SAVE_KEY, enabled ? 'on' : 'off');
 }
 
 export const recentPhotoLocationModes = ['ask', 'auto', 'off'] as const;

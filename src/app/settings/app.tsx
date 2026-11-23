@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { CameraGallerySaveSetting } from '@/features/settings/CameraGallerySaveSetting';
 import { CaptureLocationSetting } from '@/features/settings/CaptureLocationSetting';
 import { GalleryLocationSetting } from '@/features/settings/GalleryLocationSetting';
 import { RecentPhotoLocationSetting } from '@/features/settings/RecentPhotoLocationSetting';
@@ -19,6 +20,7 @@ export default function AppSettingsScreen() {
     {lock.supported && <SettingsMenuRow title="앱 잠금" detail={lock.settings ? `켜짐 · 나간 뒤 ${lockTimeoutLabel(lock.settings.timeout)} 잠금` : '비밀번호로 사이를 잠가요.'}
       onPress={() => router.navigate('/settings/lock')} />}
     <CaptureLocationSetting />
+    <CameraGallerySaveSetting />
     <GalleryLocationSetting />
     <RecentPhotoLocationSetting />
   </SettingsLayout>;
