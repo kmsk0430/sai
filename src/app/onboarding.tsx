@@ -1,7 +1,7 @@
 import { Feather } from '@react-native-vector-icons/feather';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
@@ -38,7 +38,7 @@ export default function OnboardingScreen() {
     }
   }
 
-  return <SafeAreaView style={styles.screen}>
+  return <Screen>
     <View style={styles.container}>
       <View style={styles.header}>
         <AppText variant="brand" style={styles.brand}>사이<AppText style={styles.dot}>.</AppText></AppText>
@@ -89,11 +89,10 @@ export default function OnboardingScreen() {
         </>}
       </View>
     </View>
-  </SafeAreaView>;
+  </Screen>;
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
   container: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md },
   brand: { fontSize: 30, letterSpacing: -2 },

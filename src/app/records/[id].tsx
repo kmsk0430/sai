@@ -4,7 +4,7 @@ import { placeLabel } from '@/features/places/place';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
@@ -78,7 +78,7 @@ export default function RecordDetailScreen() {
   const date = record ? new Date(record.occurredAt) : undefined;
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={styles.content}>
         <RecordHeader detail saving={deleting} onEdit={!loading && !failed && record ? () => router.navigate({ pathname: '/records/[id]/edit', params: { id: record.id } }) : undefined} />
@@ -122,12 +122,11 @@ export default function RecordDetailScreen() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: 30 },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 30, marginBottom: 24 },
   day: { fontSize: 52, color: theme.colors.dateNumber },

@@ -2,7 +2,7 @@ import { Feather } from '@react-native-vector-icons/feather';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useTheme } from '@/features/appearance/ThemeProvider';
@@ -24,7 +24,7 @@ export default function HomeScreen() {
   const now = new Date();
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <View style={styles.content}>
         <View style={styles.header}>
           <AppText variant="brand" style={styles.brand}>사이<AppText style={styles.dot}>.</AppText></AppText>
@@ -73,12 +73,11 @@ export default function HomeScreen() {
         )}
         <RecordNavigation active="home" />
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.spacing.lg, paddingTop: 14, paddingBottom: 12 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },

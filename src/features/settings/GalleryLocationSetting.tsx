@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { AppText } from '@/components/AppText';
 import { useDialog } from '@/components/DialogProvider';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { useTheme } from '@/features/appearance/ThemeProvider';
+import { SettingSwitch } from '@/features/settings/SettingSwitch';
 import { getGalleryAccess, loadGalleryLocationState, openPhoneSettings, requestGalleryAccess, setGalleryLocationEnabled, supportsGalleryLocation, type GalleryAccess } from '@/features/photos/galleryLocation';
 
 export function GalleryLocationSetting() {
@@ -86,13 +87,8 @@ export function GalleryLocationSetting() {
   const active = enabled && access === 'all';
   const blocked = enabled && access !== 'all';
   return <View style={styles.section}>
-    <View style={styles.row}>
-      <AppText style={styles.label}>갤러리 사진 위치 읽기</AppText>
-      <Switch accessibilityLabel="갤러리 사진 위치 읽기" disabled={loading || saving} value={active} onValueChange={change}
-        trackColor={{ false: theme.colors.border, true: theme.colors.switchTrackOn }} thumbColor={loading || saving ? theme.colors.switchThumbDisabled : active ? theme.colors.olive : theme.colors.switchThumbOff}
-        ios_backgroundColor={theme.colors.border} />
-    </View>
-    <AppText variant="caption" style={styles.description}>갤러리에서 고른 사진에 촬영 위치가 있으면 주소를 함께 남겨요. 사진 접근을 모두 허용해야 하며, 사이는 고른 사진의 위치만 읽고 다른 사진은 열지 않아요.</AppText>
+    <SettingSwitch label="갤러리 사진 위치 읽기" description="갤러리에서 고른 사진에 촬영 위치가 있으면 주소를 함께 남겨요. 사진 접근을 모두 허용해야 하며, 사이는 고른 사진의 위치만 읽고 다른 사진은 열지 않아요."
+      value={active} busy={loading || saving} onValueChange={change} />
     {(loading || saving) && <ActivityIndicator color={theme.colors.olive} accessibilityLabel="사진 위치 설정 처리 중" />}
     {blocked && <>
       <AppText accessibilityLiveRegion="polite" variant="caption" style={styles.notice}>{access === 'limited'
@@ -108,9 +104,6 @@ export function GalleryLocationSetting() {
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   section: { borderBottomWidth: 1, borderColor: theme.colors.border, paddingVertical: theme.spacing.md, gap: theme.spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md },
-  label: { flex: 1, color: theme.colors.ink, fontSize: 16 },
-  description: { color: theme.colors.muted },
   notice: { color: theme.colors.error, lineHeight: 23 },
   button: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.actionBorder, borderRadius: theme.radius.button, paddingHorizontal: theme.spacing.md, marginTop: theme.spacing.xs },
   buttonLabel: { color: theme.colors.olive, fontSize: 13 },

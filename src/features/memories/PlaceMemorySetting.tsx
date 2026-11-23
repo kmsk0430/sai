@@ -1,16 +1,15 @@
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import { AppSwitch } from '@/components/AppSwitch';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
-import { useTheme } from '@/features/appearance/ThemeProvider';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { configurePlaceMemories, refreshMemoryRegions, supportsPlaceMemories } from '@/features/memories/geofencing';
 import { loadMemoriesEnabled } from '@/features/memories/repository';
 
 export function PlaceMemorySetting() {
   const styles = useThemedStyles(createStyles);
-  const { theme } = useTheme();
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(true);
   const [count, setCount] = useState(0);
@@ -67,11 +66,7 @@ export function PlaceMemorySetting() {
   return <View style={styles.section}>
     <View style={styles.row}>
       <AppText variant="title" style={styles.label}>장소 회고 알림</AppText>
-      <Switch accessibilityLabel="장소 회고 알림" disabled={busy} value={enabled}
-        onValueChange={(value) => void change(value)}
-        trackColor={{ false: theme.colors.border, true: theme.colors.switchTrackOn }}
-        thumbColor={enabled ? theme.colors.olive : theme.colors.switchThumbOff}
-        ios_backgroundColor={theme.colors.border} />
+      <AppSwitch label="장소 회고 알림" disabled={busy} value={enabled} onValueChange={(value) => void change(value)} />
     </View>
     <AppText variant="caption" style={styles.description}>
       테스트 중 · 24시간 이상 지난 기록의 사진을 찍은 곳 근처에 다시 가면 월 최대 한 번 알려줘요. 앱을 사용하지 않을 때도 등록된 장소의 진입을 감지해요.

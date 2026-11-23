@@ -1,14 +1,15 @@
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { AppText } from '@/components/AppText';
+import { OptionGroup, type Option } from '@/components/OptionGroup';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { useTheme } from '@/features/appearance/ThemeProvider';
 import { requestCaptureLocationPermission } from '@/features/photos/captureLocation';
 import { DEFAULT_RECENT_PHOTO_LOCATION, loadRecentPhotoLocation, saveRecentPhotoLocation, type RecentPhotoLocationMode } from '@/features/settings/repository';
 
-const options: { value: RecentPhotoLocationMode; label: string }[] = [
+const options: Option<RecentPhotoLocationMode>[] = [
   { value: 'ask', label: '물어보기' },
   { value: 'auto', label: '자동으로 남기기' },
   { value: 'off', label: '남기지 않기' },
@@ -50,13 +51,7 @@ export function RecentPhotoLocationSetting() {
   return <View style={styles.section}>
     <AppText style={styles.label}>방금 찍은 사진에 지금 위치 남기기</AppText>
     <AppText variant="caption" style={styles.description}>갤러리에서 고른 사진에 위치 정보가 없고 찍은 지 10분이 지나지 않았다면, 지금 계신 곳의 주소를 대신 남길 수 있어요. 더 오래된 사진에는 남기지 않아요.</AppText>
-    <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel="방금 찍은 사진에 지금 위치 남기기">
-      {options.map((item) => <Pressable key={item.value} accessibilityRole="radio" accessibilityLabel={item.label}
-        accessibilityState={{ checked: mode === item.value, disabled: loading || saving }} disabled={loading || saving} onPress={() => void select(item.value)}
-        style={[styles.option, mode === item.value && styles.selected]}>
-        <AppText style={[styles.optionLabel, mode === item.value && styles.active]}>{item.label}</AppText>
-      </Pressable>)}
-    </View>
+    <OptionGroup label="방금 찍은 사진에 지금 위치 남기기" options={options} value={mode} disabled={loading || saving} onChange={(value) => void select(value)} style={styles.options} />
     {(loading || saving) && <ActivityIndicator color={theme.colors.olive} accessibilityLabel="지금 위치 설정 처리 중" />}
     {!!notice && <AppText accessibilityLiveRegion="polite" variant="caption" style={styles.notice}>{notice}</AppText>}
   </View>;
@@ -66,10 +61,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   section: { borderBottomWidth: 1, borderColor: theme.colors.border, paddingVertical: theme.spacing.md, gap: theme.spacing.xs },
   label: { color: theme.colors.ink, fontSize: 16 },
   description: { color: theme.colors.muted },
-  options: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.sm },
-  option: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 10, borderRadius: theme.radius.button, borderWidth: 1, borderColor: theme.colors.border },
-  selected: { backgroundColor: theme.colors.selection, borderColor: theme.colors.olive },
-  optionLabel: { color: theme.colors.muted, fontSize: 12, textAlign: 'center' },
-  active: { color: theme.colors.olive },
+  options: { marginTop: theme.spacing.sm },
   notice: { color: theme.colors.error, lineHeight: 23 },
 });

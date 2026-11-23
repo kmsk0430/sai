@@ -1,15 +1,14 @@
 import { Feather } from '@react-native-vector-icons/feather';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
 import { useTheme } from '@/features/appearance/ThemeProvider';
 import { DEFAULT_TYPOGRAPHY, typographyOrder, typographyPresets, type TypographyId } from '@/constants/typography';
 import { useTypography } from '@/features/settings/TypographyProvider';
-import { SettingsHeader } from '@/features/settings/SettingsHeader';
+import { SettingsLayout } from '@/features/settings/SettingsLayout';
 import { AppearanceSetting } from '@/features/settings/AppearanceSetting';
 
 export default function AppearanceScreen() {
@@ -28,9 +27,7 @@ export default function AppearanceScreen() {
     }
   }
 
-  return <SafeAreaView style={styles.screen}>
-    <ScrollView contentContainerStyle={styles.content}>
-      <SettingsHeader title="화면과 글꼴" />
+  return <SettingsLayout title="화면과 글꼴">
       <AppearanceSetting />
       <AppText variant="title" style={styles.heading}>나에게 편한 글씨</AppText>
       <AppText variant="caption" style={styles.description}>기록을 읽고 쓰는 글꼴을 골라보세요.{ '\n' }선택한 글꼴은 모든 화면에 적용돼요.</AppText>
@@ -61,13 +58,10 @@ export default function AppearanceScreen() {
       <Pressable accessibilityRole="button" onPress={() => router.navigate('/settings/font-licenses')} style={styles.license}>
         <AppText variant="caption">사용한 폰트와 라이선스</AppText><Feather name="chevron-right" size={15} color={theme.colors.muted} accessible={false} />
       </Pressable>
-    </ScrollView>
-  </SafeAreaView>;
+  </SettingsLayout>;
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
-  content: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: theme.spacing.xl },
   heading: { fontSize: 25, marginTop: 18, marginBottom: 12 },
   description: { color: theme.colors.muted, lineHeight: 22, marginBottom: theme.spacing.lg },
   options: { gap: theme.spacing.md },

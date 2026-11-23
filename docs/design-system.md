@@ -73,3 +73,21 @@
 - 설정의 화면·백업·촬영 위치·글씨 구획은 25px 제목으로 위계를 맞췄다.
 
 큰 글자 설정·작은 실기기 화면·야외 가독성은 추가 검증이 필요하다.
+
+## 공통 컴포넌트 (2026-11-20)
+
+화면마다 같은 스타일을 다시 쓰던 부분을 컴포넌트로 묶었다. 색·간격 값은 계속 `src/constants/theme.ts`에서 가져오고, 화면에만 필요한 배치는 각 화면의 `createStyles`에 둔다. `createStyles(theme)`가 함수인 이유는 라이트·다크에 따라 색이 달라지기 때문이며 `useThemedStyles`가 테마가 바뀔 때만 다시 만든다.
+
+| 컴포넌트 | 위치 | 용도 |
+| --- | --- | --- |
+| `Screen` | `src/components/` | 시스템 영역을 피하는 종이빛 화면 바탕 |
+| `Button` | `src/components/` | 폭을 채우는 주 버튼(`primary`)·보조 버튼(`secondary`) |
+| `AppSwitch` | `src/components/` | 테마 색을 입힌 스위치. 처리 중·대상 없음 표시 포함 |
+| `OptionGroup` | `src/components/` | 가로로 놓고 하나만 고르는 선택지(아이콘 선택 가능) |
+| `StartupStatus` | `src/components/` | 앱을 켤 때 설정을 읽는 중·실패 화면 |
+| `SettingsLayout` | `src/features/settings/` | 설정 화면 틀: 돌아가기 머리글, 폭 제한 스크롤 본문, 아래 고정 영역 |
+| `SettingSwitch` | `src/features/settings/` | 설정 항목의 이름·스위치 한 줄과 설명 |
+
+- 새 화면은 `SafeAreaView`와 배경색을 직접 쓰지 않고 `Screen`(설정은 `SettingsLayout`)으로 시작한다.
+- 첫 실행 안내의 버튼, 작성 화면의 저장 버튼, 확인창 버튼, 글꼴 선택 카드는 크기와 구성이 달라 그대로 뒀다.
+- `Button`으로 바꾼 곳은 누르는 동안 살짝 흐려지는 표시가 새로 생겼다. 그 밖의 모양은 바꾸지 않았다.

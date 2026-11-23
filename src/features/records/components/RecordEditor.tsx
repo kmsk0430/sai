@@ -7,7 +7,7 @@ import { Camera } from 'expo-camera';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { ActivityIndicator, Linking, KeyboardAvoidingView, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter, Stack, usePreventRemove } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
@@ -212,7 +212,7 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       {camera && <CameraCapture saveLocation={camera.saveLocation} onCapture={photoCaptured} onCancel={closeCamera} />}
       {editingPlace && <PlaceForm place={place} onCancel={() => setEditingPlace(false)} onApply={(next) => { changePlace(next); setEditingPlace(false); setError(''); }} />}
       <Stack.Screen options={{ headerShown: false, gestureEnabled: !busy }} />
@@ -290,12 +290,11 @@ export function RecordEditor({ record }: { record?: MomentRecord }) {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
   flex: { flex: 1 },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 12, paddingBottom: theme.spacing.md },
   title: { color: theme.colors.ink, fontSize: 25, fontWeight: '400', letterSpacing: -1, marginTop: 16, marginBottom: 26 },

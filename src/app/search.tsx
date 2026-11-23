@@ -1,7 +1,7 @@
 import { Feather } from '@react-native-vector-icons/feather';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useTheme } from '@/features/appearance/ThemeProvider';
@@ -34,7 +34,7 @@ export default function SearchScreen() {
 
   function changeText(value: string) { setText(value); setLimit(50); }
 
-  return <SafeAreaView style={styles.screen}>
+  return <Screen>
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
         <AppText variant="title" style={styles.title}>남겨 둔 순간 찾기.</AppText>
@@ -67,11 +67,10 @@ export default function SearchScreen() {
       />}
       <RecordNavigation active="search" />
     </KeyboardAvoidingView>
-  </SafeAreaView>;
+  </Screen>;
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
   container: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
   header: { padding: theme.spacing.lg, gap: theme.spacing.md },
   title: { fontSize: 28, lineHeight: 42, marginTop: 14 },

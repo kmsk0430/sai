@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { CameraView, type CameraType } from 'expo-camera';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
@@ -69,7 +69,7 @@ export function CameraCapture({ saveLocation, onCapture, onCancel }: {
   }
 
   return <Modal visible animationType="slide" onRequestClose={onCancel}>
-    <SafeAreaView style={styles.screen}>
+    <Screen>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" onPress={onCancel} style={styles.button}><AppText style={styles.secondary}>촬영 닫기</AppText></Pressable>
         <AppText variant="caption">지금의 순간 남기기</AppText>
@@ -93,12 +93,11 @@ export function CameraCapture({ saveLocation, onCapture, onCancel }: {
           </Pressable>
         </View>
       </View>
-    </SafeAreaView>
+    </Screen>
   </Modal>;
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm },
   button: { minWidth: 76, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   secondary: { color: theme.colors.olive, fontSize: 13 },

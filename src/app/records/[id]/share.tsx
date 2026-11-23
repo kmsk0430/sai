@@ -1,8 +1,9 @@
 import { Feather } from '@react-native-vector-icons/feather';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useRouter, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/components/Screen';
+import { AppSwitch } from '@/components/AppSwitch';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
@@ -106,7 +107,7 @@ export default function ShareScreen() {
     }
   }
 
-  return <SafeAreaView style={styles.screen}>
+  return <Screen>
     <Stack.Screen options={{ headerShown: false, gestureEnabled: !busy }} />
     <ScrollView contentContainerStyle={styles.content}>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} style={styles.back}><Feather name="chevron-left" size={15} color={theme.colors.back} accessible={false} /><AppText style={styles.secondary}>돌아가기</AppText></Pressable>
@@ -120,10 +121,7 @@ export default function ShareScreen() {
           ['place', '장소 이름 포함', !!record.place?.name], ['address', '주소 포함', !!record.place?.address],
         ] as const).map(([key, label, available]) => <View key={key} style={styles.option}>
           <AppText style={styles.optionLabel}>{label}{!available ? ' · 없음' : ''}</AppText>
-          <Switch accessibilityLabel={label} disabled={!available || busy} value={available && options[key]} onValueChange={(value) => toggle(key, value)}
-            thumbColor={!available ? theme.colors.switchThumbDisabled : options[key] ? theme.colors.olive : theme.colors.switchThumbOff}
-            trackColor={{ false: available ? theme.colors.border : theme.colors.switchTrackDisabled, true: theme.colors.switchTrackOn }}
-            ios_backgroundColor={available ? theme.colors.border : theme.colors.switchTrackDisabled} />
+          <AppSwitch label={label} disabled={busy} unavailable={!available} value={available && options[key]} onValueChange={(value) => toggle(key, value)} />
         </View>)}
         {!!(record.place?.name || record.place?.address) && <View style={styles.placeActions}>
           <AppText variant="title" style={styles.placeTitle}>장소 텍스트</AppText>
@@ -152,11 +150,10 @@ export default function ShareScreen() {
         {sharing ? <ActivityIndicator accessibilityLabel="공유 준비 중" color={theme.colors.onOlive} /> : <AppText style={styles.shareLabel}>이미지로 공유하기</AppText>}
       </Pressable>
     </View>
-  </SafeAreaView>;
+  </Screen>;
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flexGrow: 1, width: '100%', maxWidth: 600, alignSelf: 'center', padding: theme.spacing.lg },
   back: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   secondary: { fontSize: 13, color: theme.colors.back },

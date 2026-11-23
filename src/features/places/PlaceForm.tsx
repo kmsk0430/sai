@@ -1,7 +1,7 @@
 import { DialogOverlay } from '@/components/DialogProvider';
 import { useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/components/Screen';
 import { AppText } from '@/components/AppText';
 import type { AppTheme } from '@/constants/theme';
 import { useThemedStyles } from '@/features/appearance/useThemedStyles';
@@ -29,8 +29,8 @@ export function PlaceForm({ place, onApply, onCancel }: {
   }
 
   return <Modal visible animationType="slide" onRequestClose={confirming ? () => setConfirming(false) : cancel}>
-    <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView accessibilityElementsHidden={confirming} importantForAccessibility={confirming ? 'no-hide-descendants' : 'auto'} style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <Screen>
+      <KeyboardAvoidingView accessibilityElementsHidden={confirming} importantForAccessibility={confirming ? 'no-hide-descendants' : 'auto'} style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <Pressable accessibilityRole="button" onPress={cancel} style={styles.cancel}><AppText style={styles.secondary}>취소</AppText></Pressable>
           <AppText variant="title" style={styles.title}>어디에서의 순간인가요.</AppText>
@@ -57,12 +57,12 @@ export function PlaceForm({ place, onApply, onCancel }: {
           { text: '계속 입력', style: 'cancel', onPress: () => setConfirming(false) },
           { text: '저장하지 않고 나가기', style: 'destructive', onPress: onCancel },
         ]} onSelect={(action) => action.onPress?.()} />}
-    </SafeAreaView>
+    </Screen>
   </Modal>;
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.paper },
+  fill: { flex: 1, backgroundColor: theme.colors.paper },
   content: { flexGrow: 1, padding: theme.spacing.lg, width: '100%', maxWidth: 600, alignSelf: 'center' },
   cancel: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
   secondary: { color: theme.colors.back, fontSize: 13 },
