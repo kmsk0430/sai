@@ -78,7 +78,7 @@ export default function OnboardingScreen() {
             <View style={styles.rule} />
             <AppText variant="caption" style={styles.exampleLabel}>사진만 있어도, 한마디만 있어도 괜찮아요.</AppText>
           </View>
-          <AppText variant="caption" style={styles.footnote}>계정 없이 시작해요. 기록은 이 기기에만 보관되니, 앱을 지우기 전에는 설정에서 백업해 주세요.</AppText>
+          <AppText variant="caption" style={styles.footnote}>계정 없이 시작해요. 기록은 이 기기에만 보관되니, 앱을 지우기 전에는 설정에서 백업해 주세요.{Platform.OS === 'android' ? ' 지울 때 앱 데이터를 남기도록 선택하면 다시 설치해도 기록이 남아요.' : ''}</AppText>
         </> : step === 'gallery' ? <>
           <View style={styles.locationMark}><Feather name="image" size={30} color={theme.colors.olive} accessible={false} /></View>
           <AppText variant="title" accessibilityRole="header" style={styles.title}>갤러리 사진의 장소도{ '\n' }함께 남길까요?</AppText>

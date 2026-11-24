@@ -177,6 +177,8 @@ export default function BackupScreen() {
     <AppText style={styles.description}>기록과 사진을 한 파일로 보관해요.{ '\n' }Google Drive 등 원하는 곳에 직접 저장할 수 있어요.</AppText>
     <View style={styles.notice}>
       <AppText style={styles.noticeText}>앱을 삭제하면 기기에 저장한 기록도 사라질 수 있어요. 중요한 기록은 주기적으로 백업해주세요.</AppText>
+      {/* 삭제 확인창의 문구는 Android 버전과 제조사마다 달라 선택지의 이름을 그대로 적지 않는다. */}
+      {Platform.OS === 'android' && <AppText style={styles.noticeText}>앱을 지울 때 뜨는 확인창에서 앱 데이터를 남기도록 선택하면, 다시 설치했을 때 기록이 그대로 있어요. 휴대폰을 바꾸거나 초기화할 때는 백업 파일이 필요해요.</AppText>}
     </View>
     {status && <View style={styles.lastBackup}>
       <AppText style={styles.statusTitle}>{status.lastAt
@@ -228,7 +230,7 @@ export default function BackupScreen() {
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   heading: { fontSize: 25, marginBottom: theme.spacing.md },
   description: { color: theme.colors.muted, lineHeight: 24, marginBottom: theme.spacing.md },
-  notice: { backgroundColor: theme.colors.selection, borderRadius: theme.radius.button, padding: theme.spacing.md, marginBottom: theme.spacing.lg },
+  notice: { backgroundColor: theme.colors.selection, borderRadius: theme.radius.button, padding: theme.spacing.md, marginBottom: theme.spacing.lg, gap: theme.spacing.sm },
   noticeText: { color: theme.colors.olive, lineHeight: 24 },
   lastBackup: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.button, padding: theme.spacing.md, marginBottom: theme.spacing.md, gap: theme.spacing.xs },
   statusTitle: { fontSize: 15, color: theme.colors.ink },

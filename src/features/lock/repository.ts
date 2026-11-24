@@ -1,5 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+import { loadLockMarker, saveLockMarker } from '@/features/lock/marker';
 import { attemptWaitMs, DEFAULT_LOCK_SETTINGS, FREE_ATTEMPTS, isLockTimeout, isValidPin, NO_ATTEMPTS, recordFailure, type AttemptState, type LockSettings } from '@/features/lock/pin';
 
 /**
@@ -43,12 +44,31 @@ export async function loadLockSettings(): Promise<LockSettings | null> {
   return lock ? settingsOf(lock) : null;
 }
 
+/** orphaned는 잠금을 켠 적이 있는데 비밀번호만 사라진 상태다. 앱을 지웠다 다시 설치하며 데이터를 남긴 경우에 생긴다. */
+export type LockState = { status: 'off' } | { status: 'on'; settings: LockSettings } | { status: 'orphaned' };
+
+export async function loadLockState(): Promise<LockState> {
+  const lock = await readLock();
+  const marked = await loadLockMarker();
+  if (!lock) return marked ? { status: 'orphaned' } : { status: 'off' };
+  // 표시를 남기기 전 빌드에서 켠 잠금도 같은 보호를 받게 한다.
+  if (!marked) await saveLockMarker(true);
+  return { status: 'on', settings: settingsOf(lock) };
+}
+
+/** 본인 확인을 마친 뒤 사라진 잠금의 흔적을 지운다. */
+export async function dismissOrphanedLock() {
+  await clearLock();
+}
+
 /** 새로 켜거나 PIN을 바꾼다. 기존 설정은 유지하고 실패 횟수는 초기화한다. */
 export async function savePin(pin: string): Promise<LockSettings> {
   if (!isValidPin(pin)) throw new Error('비밀번호는 숫자 4자리여야 해요.');
   const settings = await loadLockSettings() ?? DEFAULT_LOCK_SETTINGS;
   const salt = Array.from(Crypto.getRandomBytes(16), (byte) => byte.toString(16).padStart(2, '0')).join('');
   const lock: StoredLock = { version: 1, salt, hash: await hashPin(pin, salt), ...settings };
+  // 표시를 먼저 남긴다. 비밀번호 저장이 실패해도 다음 실행에서 본인 확인을 거치게 되어 열린 채로 남지 않는다.
+  await saveLockMarker(true);
   await SecureStore.setItemAsync(LOCK_KEY, JSON.stringify(lock));
   await SecureStore.deleteItemAsync(ATTEMPTS_KEY);
   return settings;
@@ -66,6 +86,7 @@ export async function updateLockSettings(changes: Partial<LockSettings>): Promis
 export async function clearLock() {
   await SecureStore.deleteItemAsync(LOCK_KEY);
   await SecureStore.deleteItemAsync(ATTEMPTS_KEY);
+  await saveLockMarker(false);
 }
 
 async function readAttempts(): Promise<AttemptState> {

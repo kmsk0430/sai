@@ -35,6 +35,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/withFragileUserData",
       "@react-native-vector-icons/feather",
       [
         "expo-splash-screen",

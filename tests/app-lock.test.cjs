@@ -18,10 +18,13 @@ const cryptoApi = {
   digestStringAsync: async (_, data) => crypto.createHash('sha256').update(data).digest('hex'),
   getRandomBytes: (count) => new Uint8Array(crypto.randomBytes(count)),
 };
+let marker = false;
+const markerApi = { loadLockMarker: async () => marker, saveLockMarker: async (value) => { marker = value; } };
 const modules = new Map();
 function load(name) {
   if (name === 'expo-secure-store') return secureStore;
   if (name === 'expo-crypto') return cryptoApi;
+  if (name === '@/features/lock/marker') return markerApi;
   if (!name.startsWith('@/')) return require(name);
   const filename = path.resolve(__dirname, '../src', `${name.slice(2)}.ts`);
   if (modules.has(filename)) return modules.get(filename).exports;
@@ -37,7 +40,7 @@ function load(name) {
 const pin = load('@/features/lock/pin');
 const lock = load('@/features/lock/repository');
 const { withExternalFlow, isExternalFlowActive } = load('@/features/lock/externalFlow');
-const reset = () => { store.clear(); failReads = false; };
+const reset = () => { store.clear(); failReads = false; marker = false; };
 
 test('비밀번호는 숫자 4자리만 허용', () => {
   for (const value of ['0000', '1234', '9876']) assert.equal(pin.isValidPin(value), true);
@@ -131,4 +134,26 @@ test('손상된 저장값은 잠금 없음으로, 읽기 실패는 오류로 구
   assert.deepEqual(await lock.loadLockSettings(), { biometrics: false, timeout: 60, hideContent: true });
   failReads = true;
   await assert.rejects(lock.loadLockSettings());
+});
+
+test('앱을 지웠다 다시 설치해 비밀번호만 사라지면 본인 확인이 필요한 상태로 구분', async () => {
+  reset();
+  assert.deepEqual(await lock.loadLockState(), { status: 'off' });
+  await lock.savePin('1234');
+  assert.equal(marker, true);
+  assert.equal((await lock.loadLockState()).status, 'on');
+  // "앱 데이터 유지"로 지웠다 다시 설치하면 기록 쪽 표시는 남고 Keystore로 암호화한 값만 사라진다.
+  store.clear();
+  assert.deepEqual(await lock.loadLockState(), { status: 'orphaned' });
+  await lock.dismissOrphanedLock();
+  assert.deepEqual(await lock.loadLockState(), { status: 'off' });
+
+  // 표시를 남기기 전에 켠 잠금은 처음 읽을 때 표시를 채운다.
+  await lock.savePin('1234'); marker = false;
+  assert.equal((await lock.loadLockState()).status, 'on');
+  assert.equal(marker, true);
+  // 끄면 표시도 지워 다음 실행에서 본인 확인을 요구하지 않는다.
+  await lock.clearLock();
+  assert.equal(marker, false);
+  assert.deepEqual(await lock.loadLockState(), { status: 'off' });
 });
