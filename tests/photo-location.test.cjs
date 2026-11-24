@@ -230,12 +230,13 @@ test('지금 위치는 자동 모드에서 권한을 묻지 않고, 최근 위�
   lastKnown = { coords: { latitude: 37.5, longitude: 127 } };
   assert.deepEqual(await readCurrentCoordinates(false), { status: 'found', coordinates: { latitude: 37.5, longitude: 127 } });
   assert.equal(currentOptions, undefined);
-  assert.deepEqual(lastKnownOptions, { maxAge: 60_000, requiredAccuracy: 100 });
+  assert.deepEqual(lastKnownOptions, { maxAge: 120_000, requiredAccuracy: 200 });
 
   lastKnown = null;
   currentPosition = async () => ({ coords: { latitude: 35.1, longitude: 129 } });
   assert.deepEqual(await readCurrentCoordinates(false), { status: 'found', coordinates: { latitude: 35.1, longitude: 129 } });
   assert.equal(currentOptions.mayShowUserSettingsDialog, false);
+  assert.equal(currentOptions.accuracy, 4);
   currentPosition = async () => ({ coords: { latitude: 0, longitude: 0 } });
   assert.deepEqual(await readCurrentCoordinates(false), { status: 'failed' });
   currentPosition = async () => { throw new Error('unavailable'); };

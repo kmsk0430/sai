@@ -33,9 +33,10 @@ export async function readCurrentCoordinates(askPermission: boolean): Promise<Cu
     if (!permission.granted && askPermission && permission.canAskAgain) permission = await withExternalFlow(() => Location.requestForegroundPermissionsAsync());
     if (!permission.granted) return { status: 'permission' };
     // 주소 수준이면 충분하므로 최근에 받은 위치가 있으면 그대로 쓰고, 없을 때만 새로 요청한다.
-    const position = await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 100 })
+    // 네트워크 위치가 꺼진 기기는 보통 정확도로 요청하면 GPS를 켜지 않아 위치를 받지 못하므로 높은 정확도로 한 번만 요청한다.
+    const position = await Location.getLastKnownPositionAsync({ maxAge: 120_000, requiredAccuracy: 200 })
       ?? await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false }),
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }),
         new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS); }),
       ]);
     const coordinates = position && readPhotoCoordinates({ GPSLatitude: position.coords.latitude, GPSLongitude: position.coords.longitude });
