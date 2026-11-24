@@ -1,6 +1,7 @@
 import { normalizePlace } from '@/features/places/place';
 import { getDatabase } from '@/lib/database';
 import type { MomentRecord, RecordPhoto, RecordPlace } from '@/features/records/types';
+import type { PlaceRow } from '@/features/records/browse';
 import { MAX_RECORD_PHOTOS, type PhotoInput } from '@/features/photos/types';
 import { cleanupPhotoFiles, isPhotoPath, preparePhotos, removePhotoFiles } from '@/features/photos/storage';
 
@@ -184,6 +185,56 @@ export async function searchRecords({ text, favoritesOnly, limit }: RecordSearch
     `SELECT * FROM records ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''} ORDER BY occurred_at DESC, id DESC LIMIT ?`,
     ...parameters, Math.max(1, Math.min(10_000, Math.trunc(limit) || 50)),
   );
+  return rows.map(toRecord);
+}
+
+const favoriteCondition = (favoritesOnly: boolean) => favoritesOnly ? 'AND is_favorite = 1' : '';
+
+/** 달 고르기와 달력에 쓸 기록 시각 전체. 현지 시각 기준으로 나누는 일은 화면 쪽에서 한다. */
+export async function listRecordDates(favoritesOnly: boolean): Promise<string[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<{ occurred_at: string }>(`SELECT occurred_at FROM records WHERE 1 = 1 ${favoriteCondition(favoritesOnly)} ORDER BY occurred_at DESC`);
+  return rows.map((row) => row.occurred_at);
+}
+
+/** from 이상 to 미만의 기록을 최신순으로 돌려준다. 한 달 단위로 쓰므로 나눠 받지 않는다. */
+export async function listRecordsBetween(from: string, to: string, favoritesOnly: boolean): Promise<MomentRecord[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<RecordRow>(
+    `SELECT * FROM records WHERE occurred_at >= ? AND occurred_at < ? ${favoriteCondition(favoritesOnly)} ORDER BY occurred_at DESC, id DESC`, from, to);
+  return rows.map(toRecord);
+}
+
+export async function listPhotoRecords(favoritesOnly: boolean, limit: number): Promise<MomentRecord[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<RecordRow>(
+    `SELECT * FROM records WHERE photos_json != '[]' ${favoriteCondition(favoritesOnly)} ORDER BY occurred_at DESC, id DESC LIMIT ?`,
+    Math.max(1, Math.min(10_000, Math.trunc(limit) || 50)));
+  return rows.map(toRecord).filter((record) => record.photos.length > 0);
+}
+
+/** 장소별로 묶는 데 필요한 값만 읽는다. total은 장소가 없는 기록 수를 알려주기 위한 전체 기록 수다. */
+export async function listPlaceRows(favoritesOnly: boolean): Promise<{ rows: PlaceRow[]; total: number }> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<Pick<RecordRow, 'id' | 'occurred_at' | 'photos_json' | 'place_json'>>(
+    `SELECT id, occurred_at, photos_json, place_json FROM records WHERE place_json IS NOT NULL ${favoriteCondition(favoritesOnly)} ORDER BY occurred_at DESC, id DESC`);
+  const count = await database.getFirstAsync<{ total: number }>(`SELECT COUNT(*) AS total FROM records WHERE 1 = 1 ${favoriteCondition(favoritesOnly)}`);
+  return {
+    total: count?.total ?? 0,
+    rows: rows.map((row) => {
+      const record = toRecord({ ...row, memo: '', is_favorite: 0, created_at: row.occurred_at, updated_at: row.occurred_at });
+      return { id: record.id, occurredAt: record.occurredAt, place: record.place, photo: record.photos[0] };
+    }),
+  };
+}
+
+/** 넘겨준 순서와 상관없이 최신순으로 돌려준다. SQLite의 바인딩 수 제한을 넘지 않게 한 번에 500개까지만 받는다. */
+export async function listRecordsByIds(ids: readonly string[]): Promise<MomentRecord[]> {
+  const valid = ids.filter((id) => /^[1-9]\d*$/.test(id)).slice(0, 500);
+  if (!valid.length) return [];
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<RecordRow>(
+    `SELECT * FROM records WHERE id IN (${valid.map(() => '?').join(', ')}) ORDER BY occurred_at DESC, id DESC`, ...valid);
   return rows.map(toRecord);
 }
 

@@ -122,6 +122,7 @@ function load(name) {
 const backup = load('@/features/backup/repository');
 const { validateManifest } = load('@/features/backup/manifest');
 const records = load('@/features/records/repository');
+const browse = load('@/features/records/browse');
 const onboarding = load('@/features/onboarding/repository');
 const settings = load('@/features/settings/repository');
 const { lightTheme, darkTheme, resolveColorScheme } = load('@/constants/theme');
@@ -470,6 +471,76 @@ test('검색은 전체 DB를 대상으로 시각·ID 순서와 분할 조회를 
   assert.equal(nextPage.length, 56);
   assert.deepEqual(nextPage.slice(0, 50), firstPage);
   assert.equal(nextPage.at(-1).id, first);
+});
+
+test('달·날짜별 조회는 현지 시각 기준이고 아끼는 순간만 볼 수 있음', async () => {
+  reset();
+  const local = (year, month, day, hour = 12) => new Date(year, month, day, hour).toISOString();
+  // 달의 첫날 0시와 마지막 날 23시는 UTC로는 이웃 달에 걸칠 수 있다.
+  const first = await records.createRecord({ memo: '사월 첫날', photos: [], occurredAt: local(2025, 3, 1, 0) });
+  const last = await records.createRecord({ memo: '사월 끝날', photos: [], occurredAt: local(2025, 3, 30, 23) });
+  await records.createRecord({ memo: '삼월', photos: [], occurredAt: local(2025, 2, 31, 23) });
+  await records.createRecord({ memo: '오월', photos: [], occurredAt: local(2025, 4, 1, 0) });
+  await records.setRecordFavorite(first, true);
+  const months = browse.countMonths(await records.listRecordDates(false));
+  assert.deepEqual(months, [{ year: 2025, month: 4, count: 1 }, { year: 2025, month: 3, count: 2 }, { year: 2025, month: 2, count: 1 }]);
+  assert.deepEqual(browse.countMonths(await records.listRecordDates(true)), [{ year: 2025, month: 3, count: 1 }]);
+  const range = browse.monthRange({ year: 2025, month: 3 });
+  const april = await records.listRecordsBetween(range.from, range.to, false);
+  assert.deepEqual(april.map((record) => record.id), [last, first]);
+  assert.deepEqual((await records.listRecordsBetween(range.from, range.to, true)).map((record) => record.id), [first]);
+  const calendar = browse.buildCalendar({ year: 2025, month: 3 }, april);
+  assert.equal(calendar.length, 5);
+  assert.deepEqual(calendar[0].map((cell) => cell?.day ?? null), [null, null, 1, 2, 3, 4, 5]);
+  assert.equal(calendar[0][2].count, 1);
+  assert.equal(calendar[4][3].day, 30);
+  assert.equal(calendar[4][3].count, 1);
+  assert.equal(calendar[4][4], null);
+  assert.equal(calendar.flat().filter((cell) => cell?.count).length, 2);
+});
+
+test('장소는 이름이나 동 단위로 묶고 많은 곳부터, 묶음의 기록은 최신순', async () => {
+  for (const [place, label] of [
+    [{ name: ' 안목해변 ', address: '강원 강릉시 창해로14번길 20', source: 'manual' }, '안목해변'],
+    [{ address: '대한민국 서울특별시 마포구 연남동 123-45', source: 'estimated' }, '서울특별시 마포구 연남동'],
+    [{ address: '경기도 성남시 분당구 정자동 1', source: 'manual' }, '경기도 성남시 분당구 정자동'],
+    [{ address: '서울 마포구 동교로 123 101동 202호', source: 'manual' }, '서울 마포구 동교로'],
+    [{ address: '제주특별자치도 서귀포시 성산읍 일출로 284-12', source: 'manual' }, '제주특별자치도 서귀포시 성산읍'],
+    [{ address: '1600 Amphitheatre Parkway Mountain View', source: 'manual' }, '1600 Amphitheatre Parkway'],
+    [{ address: '부산', source: 'manual' }, '부산'],
+    [undefined, undefined],
+  ]) assert.equal(browse.placeGroupLabel(place), label);
+
+  reset();
+  const add = (memo, place, occurredAt) => records.createRecord({ memo, photos: [], occurredAt, place });
+  const old = await add('연남 하나', { address: '서울 마포구 연남동 1', source: 'manual' }, '2025-01-01T00:00:00Z');
+  const recent = await add('연남 둘', { address: '서울 마포구 연남동 99-1', source: 'manual' }, '2026-01-01T00:00:00Z');
+  const beach = await add('바다', { name: '안목해변', source: 'manual' }, '2026-06-01T00:00:00Z');
+  await add('바다 둘', { name: '안목 해변', source: 'manual' }, '2024-06-01T00:00:00Z');
+  await add('성산', { address: '제주 서귀포시 성산읍 1', source: 'manual' }, '2026-07-01T00:00:00Z');
+  await add('장소 없음', undefined, '2026-08-01T00:00:00Z');
+  await records.setRecordFavorite(old, true);
+  const { rows, total } = await records.listPlaceRows(false);
+  assert.equal(total, 6); assert.equal(rows.length, 5);
+  const groups = browse.groupPlaces(rows);
+  assert.deepEqual(groups.map((group) => [group.label, group.count]), [['안목해변', 2], ['서울 마포구 연남동', 2], ['제주 서귀포시 성산읍', 1]]);
+  assert.equal(groups[0].ids[0], beach);
+  assert.deepEqual(groups[1].ids, [recent, old]);
+  assert.deepEqual((await records.listRecordsByIds([old, recent, 'x', '0'])).map((record) => record.id), [recent, old]);
+  assert.deepEqual(await records.listRecordsByIds([]), []);
+  const favorites = await records.listPlaceRows(true);
+  assert.equal(favorites.total, 1);
+  assert.deepEqual(browse.groupPlaces(favorites.rows).map((group) => group.ids), [[old]]);
+});
+
+test('사진 보기는 사진이 있는 기록만 최신순으로, 아끼는 순간만도 가능', async () => {
+  await seed();
+  const plain = await records.createRecord({ memo: '글만', photos: [], occurredAt: '2020-01-01T00:00:00Z' });
+  assert.deepEqual((await records.listPhotoRecords(false, 50)).map((record) => record.id), ['7']);
+  assert.equal((await records.listPhotoRecords(true, 50)).length, 0);
+  await records.setRecordFavorite('7', true);
+  await records.setRecordFavorite(plain, true);
+  assert.deepEqual((await records.listPhotoRecords(true, 50)).map((record) => record.id), ['7']);
 });
 
 test('즐겨찾기 저장·해제와 기존 기록 수정은 내용·사진·장소·기록 시각 보존', async () => {
