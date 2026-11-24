@@ -66,9 +66,15 @@ export default function BackupScreen() {
       setProgress('백업 파일을 저장할 곳을 선택해주세요.');
       // 수신 앱이 읽을 시간을 보장하기 위해 공유 직후 지우지 않고 하루 뒤 정리한다.
       await withExternalFlow(() => Sharing.shareAsync(file.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive', dialogTitle: '사이 백업 저장하기' }));
-      // Android 공유창은 저장 여부를 알려주지 않는다. 파일을 만들어 내보낸 시각으로 기록한다.
-      await markBackedUp('file').then(refreshStatus).catch(() => {});
-      setMessage('공유창을 닫았어요. 선택한 앱에 백업 파일이 저장됐는지 확인해주세요. 취소했다면 다시 내보낼 수 있어요.');
+      // 공유창은 저장했는지 취소했는지 알려주지 않는다(shareAsync는 결과 없이 끝난다). 닫혔다는 이유만으로
+      // 백업한 것으로 기록하면 저장하지 않은 사용자가 표시를 믿고 앱을 지울 수 있어, 직접 확인받은 경우에만 기록한다.
+      showDialog('백업 파일을 저장하셨나요?', '공유창에서 저장할 곳을 고르고 저장을 마쳤다면 알려주세요. 저장하지 않았다면 마지막 백업으로 기록하지 않아요.', [
+        { text: '저장했어요', onPress: () => {
+          void markBackedUp('file').then(refreshStatus).catch(() => {});
+          setMessage('백업 파일을 저장한 것으로 기록했어요. 파일이 안전한 곳에 있는지 한 번 더 확인해주세요.');
+        } },
+        { text: '저장하지 않았어요', style: 'cancel', onPress: () => setMessage('마지막 백업으로 기록하지 않았어요. 다시 내보낼 수 있어요.') },
+      ]);
     });
   }
 
