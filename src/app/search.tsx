@@ -48,12 +48,8 @@ export default function SearchScreen() {
 
   return <Screen>
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[styles.header, view !== 'text' && styles.compact]}>
-        {/* 달력이나 사진을 넓게 보여주려고 글 보기에서만 제목을 둔다. */}
-        {view === 'text' && <>
-          <AppText variant="title" style={styles.title}>남겨 둔 순간 찾기.</AppText>
-          <AppText style={styles.description}>한마디나 장소로, 다시 꺼내보세요.</AppText>
-        </>}
+      <View style={styles.header}>
+        <AppText variant="title" style={styles.title}>남겨 둔 순간 찾기</AppText>
         <View style={styles.search}>
           <Feather name="search" size={20} color={theme.colors.olive} accessible={false} />
           <TextInput accessibilityLabel="메모·장소 검색" placeholder="메모, 장소 이름, 주소" placeholderTextColor={theme.colors.muted}
@@ -72,19 +68,21 @@ export default function SearchScreen() {
         </View>
         {favoritesOnly && <AppText accessibilityLiveRegion="polite" variant="caption" style={styles.favoriteNotice}>아끼는 순간만 보여주는 중이에요.</AppText>}
       </View>
-      {view === 'photo' ? <RecordPhotoBrowse favoritesOnly={favoritesOnly} />
-        : view === 'date' ? <RecordDateBrowse favoritesOnly={favoritesOnly} />
-        : view === 'place' ? <RecordPlaceBrowse favoritesOnly={favoritesOnly} />
-        : failed ? <RecordFeedback message="순간을 찾지 못했어요. 다시 시도해주세요." onRetry={retry} /> : loading || pending ? <RecordFeedback loading /> : <FlatList
-        data={records} keyExtractor={(item) => item.id} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.list}
-        ListHeaderComponent={<AppText style={styles.result}>{keyword ? `‘${keyword}’ 검색 결과` : favoritesOnly ? '아끼는 순간들' : '최근 남긴 순간들'}</AppText>}
-        ListEmptyComponent={<View style={styles.empty}>
-          <AppText variant="body" style={styles.emptyTitle}>{keyword ? '찾는 순간이 아직 없어요.' : favoritesOnly ? '아끼는 순간이 아직 없어요.' : '아직 남긴 순간이 없어요.'}</AppText>
-          <AppText style={styles.description}>{keyword ? '다른 말이나 장소로 찾아보세요.' : favoritesOnly ? '기록 상세에서 아끼는 순간을 눌러보세요.' : '아래 작성 버튼으로 첫 순간을 남겨보세요.'}</AppText>
-        </View>}
-        renderItem={({ item }) => <RecordCard record={item} showDate />}
-        ListFooterComponent={records?.length === limit ? <Pressable accessibilityRole="button" onPress={() => setLimit((value) => value + 50)} style={styles.more}><AppText style={styles.filterLabel}>순간 더 보기</AppText></Pressable> : undefined}
-      />}
+      <View style={styles.content}>
+        {view === 'photo' ? <RecordPhotoBrowse favoritesOnly={favoritesOnly} />
+          : view === 'date' ? <RecordDateBrowse favoritesOnly={favoritesOnly} />
+          : view === 'place' ? <RecordPlaceBrowse favoritesOnly={favoritesOnly} />
+          : failed ? <RecordFeedback message="순간을 찾지 못했어요. 다시 시도해주세요." onRetry={retry} /> : loading || pending ? <RecordFeedback loading /> : <FlatList
+          data={records} keyExtractor={(item) => item.id} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.list}
+          ListHeaderComponent={<AppText style={styles.result}>{keyword ? `‘${keyword}’ 검색 결과` : favoritesOnly ? '아끼는 순간들' : '최근 남긴 순간들'}</AppText>}
+          ListEmptyComponent={<View style={styles.empty}>
+            <AppText variant="body" style={styles.emptyTitle}>{keyword ? '찾는 순간이 아직 없어요.' : favoritesOnly ? '아끼는 순간이 아직 없어요.' : '아직 남긴 순간이 없어요.'}</AppText>
+            <AppText style={styles.description}>{keyword ? '다른 말이나 장소로 찾아보세요.' : favoritesOnly ? '기록 상세에서 아끼는 순간을 눌러보세요.' : '아래 작성 버튼으로 첫 순간을 남겨보세요.'}</AppText>
+          </View>}
+          renderItem={({ item }) => <RecordCard record={item} showDate />}
+          ListFooterComponent={records?.length === limit ? <Pressable accessibilityRole="button" onPress={() => setLimit((value) => value + 50)} style={styles.more}><AppText style={styles.filterLabel}>순간 더 보기</AppText></Pressable> : undefined}
+        />}
+      </View>
       <RecordNavigation active="search" />
     </KeyboardAvoidingView>
   </Screen>;
@@ -92,13 +90,13 @@ export default function SearchScreen() {
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
-  header: { padding: theme.spacing.lg, gap: theme.spacing.md },
-  title: { fontSize: 28, lineHeight: 42, marginTop: 14 },
+  header: { padding: theme.spacing.lg, paddingBottom: theme.spacing.md, gap: theme.spacing.md },
+  title: { fontSize: 22, lineHeight: 32 },
+  content: { flex: 1 },
   description: { fontSize: 12, lineHeight: 22, color: theme.colors.muted },
   search: { gap: theme.spacing.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: theme.colors.actionBorder, minHeight: 50 },
   input: { flex: 1, minWidth: 0, color: theme.colors.ink, fontSize: 14, paddingVertical: 12 },
   clear: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  compact: { paddingBottom: theme.spacing.md },
   views: { flexDirection: 'row', gap: theme.spacing.sm },
   viewOptions: { flex: 1 },
   favorite: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.button },
